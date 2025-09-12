@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- ═══════════════════════════════════════════════════════════════════════════════ -->
+    <!-- 🏗️ MARKET MAIN MENUS -->
+    <!-- ═══════════════════════════════════════════════════════════════════════════════ -->
+
+    <!-- Main Market Menu -->
+    <menuitem id="menu_market_root"
+        name="Market"
+        sequence="30"
+        groups="base.group_user" />
+
+    <!-- ═══════════════════════════════════════════════════════════════════════════════ -->
+    <!-- 📋 MARKET OPERATION MENUS -->
+    <!-- ═══════════════════════════════════════════════════════════════════════════════ -->
+
+    <!-- Requirements Menu -->
+    <menuitem id="menu_market_requirements"
+        name="Requirements"
+        parent="menu_market_root"
+        sequence="10"
+        action="action_market_requirement"
+        groups="base.group_user" />
+
+    <!-- Capacity Profiles Menu -->
+    <menuitem id="menu_market_capacity_profiles"
+        name="Capacity Profiles"
+        parent="menu_market_root"
+        sequence="20"
+        action="action_capacity_profile"
+        groups="base.group_user" />
+
+    <!-- Bid Invitations Menu -->
+    <menuitem id="menu_market_bid_invitations"
+        name="Bid Invitations"
+        parent="menu_market_root"
+        sequence="30"
+        action="action_bid_invitation"
+        groups="base.group_user" />
+
+    <!-- Bids Menu -->
+    <menuitem id="menu_market_bids"
+        name="Bids"
+        parent="menu_market_root"
+        sequence="40"
+        action="action_bid"
+        groups="base.group_user" />
+
+    <!-- ═══════════════════════════════════════════════════════════════════════════════ -->
+    <!-- ⚙️ MARKET CONFIGURATION MENUS -->
+    <!-- ═══════════════════════════════════════════════════════════════════════════════ -->
+
+    <!-- Market Configuration Menu -->
+    <menuitem id="menu_market_config"
+        name="Configuration"
+        parent="menu_market_root"
+        sequence="90"
+        groups="base.group_system" />
+
+    <!-- Skills Menu -->
+    <menuitem id="menu_market_skills"
+        name="Kỹ năng"
+        parent="menu_market_config"
+        sequence="10"
+        action="action_skill"
+        groups="base.group_system" />
+
+</odoo>

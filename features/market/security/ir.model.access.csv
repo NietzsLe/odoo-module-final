@@ -1,0 +1,11 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+
+access_vnfield_skill,access_vnfield_skill,model_vnfield_skill,base.group_user,1,1,1,1
+
+access_vnfield_market_requirement,access_vnfield_market_requirement,model_vnfield_market_requirement,base.group_user,1,1,1,1
+
+access_vnfield_market_capacity_profile,access_vnfield_market_capacity_profile,model_vnfield_market_capacity_profile,base.group_user,1,1,1,1
+
+access_vnfield_market_bid_invitation,access_vnfield_market_bid_invitation,model_vnfield_market_bid_invitation,base.group_user,1,1,1,1
+
+access_vnfield_market_bid,access_vnfield_market_bid,model_vnfield_market_bid,base.group_user,1,1,1,1

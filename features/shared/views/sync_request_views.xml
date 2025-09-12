@@ -1,0 +1,389 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- 
+    =====================================
+    🎨 VN FIELD SYNC REQUEST VIEWS
+    =====================================
+    
+    Mô tả:
+        Views cho vnfield.sync.request model
+        Bao gồm kanban, tree, form và search views
+        
+    Tính năng:
+        - Kanban view vớ               <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                View your sync requests
+            </p>
+            <p> View your data synchronization requests here.<br /> You can see the status and details of your
+    requests. </p>
+        </field>     <p class="o_view_nocontent_smiling_face">
+                View your sync requests
+            </p>              V                View all sync requestsew all sync requests<field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                View your sync requests
+            </p>
+            <p> View your data synchronization requests here.<br /> You can see the status and details of your
+    requests. </p>
+        </field>r coding theo state
+        - Tree view với decoration và priority
+        - Form view với workflow buttons
+        - Search view với filters và group by
+        
+    Created: 2025-08-20
+    Author: GitHub Copilot
+    -->
+
+    <!-- =========================================== -->
+    <!-- 📋 TREE VIEW - Danh sách Sync Requests     -->
+    <!-- =========================================== -->
+
+    <record id="view_sync_request_tree" model="ir.ui.view">
+        <field name="name">vnfield.sync.request.tree</field>
+        <field name="model">vnfield.sync.request</field>
+        <field name="arch" type="xml">
+            <tree string="Sync Requests"
+                decoration-success="state == 'completed'"
+                decoration-info="state == 'processing'"
+                decoration-warning="state == 'pending'"
+                decoration-muted="state in ['cancelled', 'failed']"
+                decoration-bf="priority in ['high', 'urgent']"
+                create="false"
+                edit="false"
+                delete="false">
+
+                <!-- 📝 CORE INFORMATION -->
+                <field name="activity_name" string="Activity" />
+                <field name="sync_type" string="Type" />
+                <field name="priority" string="Priority" />
+
+                <!-- 📊 STATUS & PROGRESS -->
+                <field name="state" string="Status"
+                    widget="badge" />
+
+                <!-- ⏱️ TIME INFORMATION -->
+                <field name="display_create_date" string="Created" />
+                <field name="estimated_duration" string="Est. Time (min)" optional="hide" />
+                <field name="actual_duration" string="Actual Time (min)" optional="hide" />
+
+                <!-- 👤 USER INFO -->
+                <field name="user_id" string="Owner" optional="hide" />
+
+                <!-- Hidden fields for decorations and filtering -->
+                <field name="is_active_request" invisible="1" />
+                <field name="create_date" invisible="1" />
+            </tree>
+        </field>
+    </record>
+
+    <!-- =========================================== -->
+    <!-- 📝 FORM VIEW - Chi tiết Sync Request       -->
+    <!-- =========================================== -->
+
+    <record id="view_sync_request_form" model="ir.ui.view">
+        <field name="name">vnfield.sync.request.form</field>
+        <field name="model">vnfield.sync.request</field>
+        <field name="arch" type="xml">
+            <form string="Sync Request" create="false" edit="false" delete="false">
+                <!-- 📊 STATUSBAR HEADER -->
+                <header>
+                    <!-- Status Bar (Read-only) -->
+                    <field name="state" widget="statusbar"
+                        statusbar_visible="draft,pending,processing,completed"
+                        readonly="1" />
+                </header>
+
+                <!-- 📋 MAIN CONTENT -->
+                <sheet>
+                    <!-- 📌 TITLE SECTION -->
+                    <div class="oe_title">
+                        <h1>
+                            <field name="activity_name"
+                                readonly="1" />
+                        </h1>
+                        <h3>
+                            <field name="sync_type"
+                                readonly="1"
+                                widget="radio"
+                                options="{'horizontal': true}" />
+                        </h3>
+                    </div>
+
+                    <!-- 📊 BASIC INFORMATION GROUP -->
+                    <group name="basic_info" string="📋 Basic Information">
+                        <group>
+                            <field name="priority"
+                                readonly="1"
+                                widget="priority" />
+                            <field name="estimated_duration"
+                                readonly="1" />
+                        </group>
+                        <group>
+                            <field name="user_id" string="Created By" readonly="1" />
+                            <field name="display_create_date" string="Created On" readonly="1" />
+                        </group>
+                    </group>
+
+                    <!-- 📝 DESCRIPTION -->
+                    <group name="description" string="📝 Description">
+                        <field name="description"
+                            nolabel="1"
+                            readonly="1" />
+                    </group>
+
+                    <!-- ⏱️ TIMING INFORMATION -->
+                    <group name="timing" string="⏱️ Timing Information"
+                        invisible="state in ['draft']">
+                        <group>
+                            <field name="estimated_duration"
+                                readonly="1"
+                                string="Estimated (minutes)" />
+                            <field name="actual_duration"
+                                readonly="1"
+                                string="Actual (minutes)" />
+                        </group>
+                        <group>
+                            <field name="is_active_request" string="Currently Active" readonly="1" />
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- =========================================== -->
+    <!-- 🎴 KANBAN VIEW - Card view của Sync Requests -->
+    <!-- =========================================== -->
+
+    <record id="view_sync_request_kanban" model="ir.ui.view">
+        <field name="name">vnfield.sync.request.kanban</field>
+        <field name="model">vnfield.sync.request</field>
+        <field name="arch" type="xml">
+            <kanban default_group_by="state" class="o_kanban_small_column" sample="1"
+                create="false" edit="false" delete="false">
+                <field name="activity_name" />
+                <field name="sync_type" />
+                <field name="priority" />
+                <field name="state" />
+                <field name="user_id" />
+                <field name="estimated_duration" />
+                <field name="description" />
+                <field name="display_create_date" />
+                <field name="is_active_request" />
+
+                <templates>
+                    <t t-name="kanban-box">
+                        <div class="oe_kanban_card oe_kanban_global_click"
+                            style="border-left: 4px solid #{
+                                 record.state.raw_value === 'completed' ? '4caf50' :
+                                 record.state.raw_value === 'processing' ? '2196f3' :
+                                 record.state.raw_value === 'pending' ? 'ff9800' :
+                                 record.state.raw_value === 'failed' ? 'f44336' :
+                                 record.state.raw_value === 'cancelled' ? '9e9e9e' :
+                                 'ffc107'
+                             }; margin: 6px; border-radius: 8px; padding: 12px;">
+
+                            <!-- 📌 CARD HEADER -->
+                            <div class="oe_kanban_content" style="margin-bottom: 10px;">
+                                <div class="o_kanban_record_top" style="margin-bottom: 8px;">
+                                    <div class="o_kanban_record_headings">
+                                        <strong class="o_kanban_record_title"
+                                            style="font-size: 1.1em; color: #2c3e50;">
+                                            <field name="activity_name" />
+                                        </strong>
+                                    </div>
+
+                                    <!-- Priority Badge -->
+                                    <div class="o_kanban_record_top_right">
+                                        <span t-if="record.priority.raw_value === 'urgent'"
+                                            class="badge badge-danger"
+                                            style="font-size: 0.75em;">🚨 URGENT</span>
+                                        <span t-elif="record.priority.raw_value === 'high'"
+                                            class="badge badge-warning"
+                                            style="font-size: 0.75em;">⚡ HIGH</span>
+                                        <span t-elif="record.priority.raw_value === 'low'"
+                                            class="badge badge-secondary"
+                                            style="font-size: 0.75em;">🔽 LOW</span>
+                                    </div>
+                                </div>
+
+                                <!-- 🏷️ SYNC TYPE -->
+                                <div style="margin-bottom: 8px;">
+                                    <span
+                                        style="background: linear-gradient(45deg, #667eea 0%, #764ba2 100%); 
+                                                 color: white; padding: 4px 12px; border-radius: 12px; 
+                                                 font-size: 0.85em; font-weight: 500;">
+                                        <t t-if="record.sync_type.raw_value === 'import'">📥 Import</t>
+                                        <t t-elif="record.sync_type.raw_value === 'export'">📤
+                                            Export</t>
+                                        <t t-elif="record.sync_type.raw_value === 'sync'">🔄 Sync</t>
+                                        <t t-elif="record.sync_type.raw_value === 'backup'">💾
+                                            Backup</t>
+                                        <t t-elif="record.sync_type.raw_value === 'restore'">♻️
+                                            Restore</t>
+                                        <t t-else="">
+                                            <t t-esc="record.sync_type.value" />
+                                        </t>
+                                    </span>
+                                </div>
+
+                                <!-- 📝 DESCRIPTION -->
+                                <div t-if="record.description.value"
+                                    style="color: #555; font-size: 0.85em; line-height: 1.3; 
+                                            margin-bottom: 8px; display: -webkit-box; 
+                                            -webkit-line-clamp: 2; -webkit-box-orient: vertical; 
+                                            overflow: hidden;">
+                                    <t t-esc="record.description.value" />
+                                </div>
+
+                                <!-- 📊 CARD FOOTER INFO -->
+                                <div class="o_kanban_record_bottom"
+                                    style="border-top: 1px solid #e0e0e0; padding-top: 8px;">
+                                    <div class="oe_kanban_bottom_left">
+                                        <span style="color: #666; font-size: 0.8em;"> 📅 <t
+                                                t-esc="record.display_create_date.value" />
+                                        </span>
+                                        <span t-if="record.estimated_duration.value"
+                                            style="color: #666; font-size: 0.8em; margin-left: 12px;">
+                                            ⏱️ <t t-esc="record.estimated_duration.value" />min </span>
+                                    </div>
+
+                                    <div class="oe_kanban_bottom_right">
+                                        <!-- User Avatar -->
+                                        <span
+                                            style="display: inline-block; width: 24px; height: 24px; 
+                                                     border-radius: 50%; background: linear-gradient(45deg, #42a5f5, #478ed1); 
+                                                     color: white; text-align: center; line-height: 24px; 
+                                                     font-size: 12px; font-weight: bold;">
+                                            👤
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <!-- =========================================== -->
+    <!-- 🔍 SEARCH VIEW - Tìm kiếm và Filter        -->
+    <!-- =========================================== -->
+
+    <record id="view_sync_request_search" model="ir.ui.view">
+        <field name="name">vnfield.sync.request.search</field>
+        <field name="model">vnfield.sync.request</field>
+        <field name="arch" type="xml">
+            <search string="Search Sync Requests">
+                <!-- 🔍 SEARCH FIELDS -->
+                <field name="activity_name" string="Activity Name"
+                    filter_domain="[('activity_name', 'ilike', self)]" />
+                <field name="description" string="Description"
+                    filter_domain="[('description', 'ilike', self)]" />
+                <field name="sync_type" string="Sync Type" />
+                <field name="user_id" string="Created By" />
+
+                <!-- 🎛️ QUICK FILTERS -->
+                <separator />
+                <filter name="my_requests" string="My Requests"
+                    domain="[('user_id', '=', uid)]"
+                    help="Show only my sync requests" />
+
+                <filter name="active_requests" string="Active Requests"
+                    domain="[('is_active_request', '=', True)]"
+                    help="Show only pending/processing requests" />
+
+                <separator />
+
+                <!-- State Filters -->
+                <filter name="draft" string="Draft"
+                    domain="[('state', '=', 'draft')]" />
+                <filter name="pending" string="Pending"
+                    domain="[('state', '=', 'pending')]" />
+                <filter name="processing" string="Processing"
+                    domain="[('state', '=', 'processing')]" />
+                <filter name="completed" string="Completed"
+                    domain="[('state', '=', 'completed')]" />
+                <filter name="failed" string="Failed"
+                    domain="[('state', '=', 'failed')]" />
+
+                <separator />
+
+                <!-- Priority Filters -->
+                <filter name="urgent" string="Urgent"
+                    domain="[('priority', '=', 'urgent')]" />
+                <filter name="high_priority" string="High Priority"
+                    domain="[('priority', '=', 'high')]" />
+
+                <separator />
+
+                <!-- Sync Type Filters -->
+                <filter name="import_sync" string="Import"
+                    domain="[('sync_type', '=', 'import')]" />
+                <filter name="export_sync" string="Export"
+                    domain="[('sync_type', '=', 'export')]" />
+                <filter name="two_way_sync" string="Two-way Sync"
+                    domain="[('sync_type', '=', 'sync')]" />
+
+                <!-- 📊 GROUP BY OPTIONS -->
+                <group expand="0" string="Group By">
+                    <filter name="group_state" string="Status"
+                        context="{'group_by': 'state'}" />
+                    <filter name="group_sync_type" string="Sync Type"
+                        context="{'group_by': 'sync_type'}" />
+                    <filter name="group_priority" string="Priority"
+                        context="{'group_by': 'priority'}" />
+                    <filter name="group_user" string="Created By"
+                        context="{'group_by': 'user_id'}" />
+                    <filter name="group_create_date" string="Creation Date"
+                        context="{'group_by': 'create_date:month'}" />
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <!-- =========================================== -->
+    <!-- 🎯 ACTIONS - Window Actions                -->
+    <!-- =========================================== -->
+
+    <!-- Main Action for Sync Requests -->
+    <record id="action_sync_request" model="ir.actions.act_window">
+        <field name="name">Sync Requests</field>
+        <field name="res_model">vnfield.sync.request</field>
+        <field name="view_mode">kanban,tree,form</field>
+        <field name="view_id" ref="view_sync_request_kanban" />
+        <field name="search_view_id" ref="view_sync_request_search" />
+        <field name="domain">[('user_id', '=', uid)]</field> <!-- 🔒 Only show user's own requests -->
+        <field name="context">{
+            'default_user_id': uid,
+            'search_default_my_requests': 1,
+            'create': False
+            }</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                View your sync requests
+            </p>
+            <p> View your data synchronization requests here.<br /> You can see the status and
+                details of your requests. </p>
+        </field>
+    </record>
+
+    <!-- Admin Action (for system administrators) -->
+    <record id="action_sync_request_admin" model="ir.actions.act_window">
+        <field name="name">All Sync Requests (Admin)</field>
+        <field name="res_model">vnfield.sync.request</field>
+        <field name="view_mode">kanban,tree,form</field>
+        <field name="view_id" ref="view_sync_request_kanban" />
+        <field name="search_view_id" ref="view_sync_request_search" />
+        <!-- 💡 NOTE(assistant): No domain filtering - admins see all -->
+        <field name="context">{'create': False}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                View all sync requests
+            </p>
+            <p> Administrative view of all sync requests in the system.<br /> You can view status
+                and details of all requests. </p>
+        </field>
+    </record>
+
+</odoo>

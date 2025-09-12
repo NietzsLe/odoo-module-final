@@ -1,0 +1,256 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- ═══════════════════════════════════════════════════════════════════════════════ -->
+    <!-- 📨 BID INVITATION VIEWS -->
+    <!-- ═══════════════════════════════════════════════════════════════════════════════ -->
+
+    <!-- Kanban View -->
+    <record id="view_bid_invitation_kanban" model="ir.ui.view">
+        <field name="name">vnfield.market.bid.invitation.kanban</field>
+        <field name="model">vnfield.market.bid.invitation</field>
+        <field name="arch" type="xml">
+            <kanban default_group_by="state" class="o_kanban_small_column">
+                <field name="id" />
+                <field name="title" />
+                <field name="sender_contractor_id" />
+                <field name="receiver_contractor_id" />
+                <field name="requirement_id" />
+                <field name="capacity_profile_id" />
+                <field name="state" />
+                <field name="deadline" />
+                <field name="days_to_deadline" />
+                <field name="proposed_budget" />
+                <field name="currency_id" />
+                <templates>
+                    <t t-name="kanban-box">
+                        <div class="oe_kanban_card oe_kanban_global_click">
+                            <div class="o_kanban_content">
+                                <div class="row">
+                                    <div class="col-8">
+                                        <strong>
+                                            <field name="title" />
+                                        </strong>
+                                    </div>
+                                    <div class="col-4 text-right">
+                                        <span class="badge badge-pill"
+                                            t-attf-class="badge-#{record.state.raw_value == 'sent' ? 'info' : (record.state.raw_value == 'accepted' ? 'success' : (record.state.raw_value == 'declined' ? 'danger' : 'secondary'))}">
+                                            <field name="state" />
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div class="row mt-1">
+                                    <div class="col-12">
+                                        <i class="fa fa-user" /> Từ: <field
+                                            name="sender_contractor_id" />
+                                    </div>
+                                </div>
+
+                                <div class="row mt-1">
+                                    <div class="col-12">
+                                        <i class="fa fa-user-o" /> Đến: <field
+                                            name="receiver_contractor_id" />
+                                    </div>
+                                </div>
+
+                                <div class="row mt-1" t-if="record.proposed_budget.raw_value">
+                                    <div class="col-12">
+                                        <i class="fa fa-money" />
+                                        <field name="proposed_budget" />
+                                        <field name="currency_id" />
+                                    </div>
+                                </div>
+
+                                <div class="row mt-1" t-if="record.deadline.raw_value">
+                                    <div class="col-12">
+                                        <i class="fa fa-clock-o" />
+                                        <t t-if="record.days_to_deadline.raw_value &gt; 0"> Còn <field
+                                                name="days_to_deadline" /> ngày </t>
+                                        <t t-elif="record.days_to_deadline.raw_value == 0">
+                                            <span class="text-warning">Hôm nay hết hạn</span>
+                                        </t>
+                                        <t t-else="">
+                                            <span class="text-danger">Đã hết hạn</span>
+                                        </t>
+                                    </div>
+                                </div>
+
+                                <div class="row mt-2"
+                                    t-if="record.state.raw_value in ['sent', 'viewed']">
+                                    <div class="col-6">
+                                        <button type="object" name="action_accept"
+                                            class="btn btn-success btn-sm">Chấp nhận</button>
+                                    </div>
+                                    <div class="col-6">
+                                        <button type="object" name="action_decline"
+                                            class="btn btn-secondary btn-sm">Từ chối</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <!-- Tree View -->
+    <record id="view_bid_invitation_tree" model="ir.ui.view">
+        <field name="name">vnfield.market.bid.invitation.tree</field>
+        <field name="model">vnfield.market.bid.invitation</field>
+        <field name="arch" type="xml">
+            <tree decoration-info="state == 'sent'" decoration-success="state == 'accepted'"
+                decoration-danger="state == 'declined'" decoration-muted="state == 'expired'">
+                <field name="title" />
+                <field name="sender_contractor_id" />
+                <field name="receiver_contractor_id" />
+                <field name="requirement_id" />
+                <field name="proposed_budget" />
+                <field name="currency_id" />
+                <field name="deadline" />
+                <field name="days_to_deadline" />
+                <field name="state" />
+                <button name="action_accept" type="object" string="Chấp nhận"
+                    invisible="state not in ('sent', 'viewed')"
+                    icon="fa-check" class="btn-success" />
+                <button name="action_decline" type="object" string="Từ chối"
+                    invisible="state not in ('sent', 'viewed')"
+                    icon="fa-times" class="btn-secondary" />
+            </tree>
+        </field>
+    </record>
+
+    <!-- Form View -->
+    <record id="view_bid_invitation_form" model="ir.ui.view">
+        <field name="name">vnfield.market.bid.invitation.form</field>
+        <field name="model">vnfield.market.bid.invitation</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_mark_viewed" type="object" string="Đánh dấu đã xem"
+                        invisible="state != 'sent'" class="btn-info" />
+                    <button name="action_accept" type="object" string="Chấp nhận"
+                        invisible="state not in ('sent', 'viewed')"
+                        class="btn-success" />
+                    <button name="action_decline" type="object" string="Từ chối"
+                        invisible="state not in ('sent', 'viewed')"
+                        class="btn-danger" />
+                    <button name="action_view_requirement" type="object" string="Xem yêu cầu"
+                        class="btn-secondary" />
+                    <field name="state" widget="statusbar"
+                        statusbar_visible="sent,viewed,accepted,declined" />
+                </header>
+
+                <sheet>
+                    <div class="oe_title">
+                        <h1>
+                            <field name="title" />
+                        </h1>
+                    </div>
+
+                    <group>
+                        <group>
+                            <field name="requirement_id" />
+                            <field name="capacity_profile_id" />
+                            <field name="sender_contractor_id" />
+                            <field name="receiver_contractor_id" />
+                        </group>
+                        <group>
+                            <field name="proposed_budget" />
+                            <field name="currency_id" />
+                            <field name="deadline" />
+                            <field name="days_to_deadline" />
+                            <field name="is_expired" />
+                        </group>
+                    </group>
+
+                    <notebook>
+                        <page string="Lời nhắn">
+                            <field name="message" widget="html" />
+                            <group>
+                                <field name="special_terms" />
+                            </group>
+                        </page>
+
+                        <page string="Theo dõi phản hồi">
+                            <group>
+                                <group>
+                                    <field name="viewed_date" />
+                                    <field name="response_date" />
+                                </group>
+                                <group>
+                                    <field name="bid_id"
+                                        invisible="bid_id == False" />
+                                </group>
+                            </group>
+                            <group>
+                                <field name="response_message" widget="html"
+                                    invisible="response_message == False" />
+                            </group>
+                        </page>
+                    </notebook>
+                </sheet>
+
+
+            </form>
+        </field>
+    </record>
+
+    <!-- Search View -->
+    <record id="view_bid_invitation_search" model="ir.ui.view">
+        <field name="name">vnfield.market.bid.invitation.search</field>
+        <field name="model">vnfield.market.bid.invitation</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="title" />
+                <field name="sender_contractor_id" />
+                <field name="receiver_contractor_id" />
+                <field name="requirement_id" />
+
+                <filter string="Đã gửi" name="sent" domain="[('state', '=', 'sent')]" />
+                <filter string="Đã xem" name="viewed" domain="[('state', '=', 'viewed')]" />
+                <filter string="Đã chấp nhận" name="accepted" domain="[('state', '=', 'accepted')]" />
+                <filter string="Đã từ chối" name="declined" domain="[('state', '=', 'declined')]" />
+                <filter string="Đã hết hạn" name="expired" domain="[('state', '=', 'expired')]" />
+
+                <separator />
+                <filter string="Lời mời nhận được" name="received"
+                    domain="[('receiver_contractor_id.user_ids', 'in', uid)]" />
+                <filter string="Lời mời đã gửi" name="sent_by_me"
+                    domain="[('sender_contractor_id.user_ids', 'in', uid)]" />
+
+                <separator />
+                <filter string="Sắp hết hạn" name="deadline_soon"
+                    domain="[('deadline', '&lt;=', (context_today() + datetime.timedelta(days=3)).strftime('%Y-%m-%d')), ('state', 'in', ['sent', 'viewed'])]" />
+
+                <group expand="0" string="Group By">
+                    <filter string="Trạng thái" name="group_state" context="{'group_by': 'state'}" />
+                    <filter string="Người gửi" name="group_sender"
+                        context="{'group_by': 'sender_contractor_id'}" />
+                    <filter string="Người nhận" name="group_receiver"
+                        context="{'group_by': 'receiver_contractor_id'}" />
+                    <filter string="Tuần gửi" name="group_week"
+                        context="{'group_by': 'create_date:week'}" />
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <!-- Action -->
+    <record id="action_bid_invitation" model="ir.actions.act_window">
+        <field name="name">Lời mời dự thầu</field>
+        <field name="res_model">vnfield.market.bid.invitation</field>
+        <field name="view_mode">kanban,tree,form</field>
+        <field name="context">{'search_default_received': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                Chưa có lời mời dự thầu nào!
+            </p>
+            <p>
+                Quản lý các lời mời dự thầu được gửi và nhận.
+                Từ đây bạn có thể chấp nhận hoặc từ chối các lời mời.
+            </p>
+        </field>
+    </record>
+
+</odoo>
