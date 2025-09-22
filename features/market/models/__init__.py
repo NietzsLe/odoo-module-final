@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 
-from . import skill
 from . import requirement
 from . import capacity_profile
-from . import bid_invitation
-from . import bid
+from . import remote_capacity_profile
+from . import remote_requirement

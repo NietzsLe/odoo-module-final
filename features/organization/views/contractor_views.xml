@@ -198,7 +198,14 @@
                             class="btn btn-secondary"
                             invisible="contractor_type == 'internal'"
                             help="Register this contractor in external system">
-                            🔗 Register External
+                            Register External
+                        </button>
+
+                        <button type="object"
+                            name="action_check_server_status"
+                            class="btn btn-warning"
+                            help="Check server status">
+                            🔗 Check Server Status
                         </button>
                     </div>
 
@@ -235,6 +242,9 @@
                                 options="{'no_create': True}"
                                 readonly="bidding_manager_ids_readonly" />
                             <field name="description" />
+                            <field name="representative_url"
+                                placeholder="https://contractor-server.com"
+                                help="HTTP URL để kiểm tra trạng thái server của contractor" />
                             <field name="external_id"
                                 invisible="contractor_type == 'internal'" />
                         </group>
@@ -325,6 +335,7 @@
             <tree string="Contractors">
                 <field name="name" />
                 <field name="contractor_type" />
+                <field name="representative_url" optional="show" />
                 <field name="description" />
                 <field name="external_id" optional="hide" />
             </tree>
@@ -374,7 +385,4 @@
         ]" />
         <field name="search_view_id" ref="view_contractor_search" />
     </record>
-    <menuitem id="menu_organization_root" name="Organization" sequence="10" />
-    <menuitem id="menu_contractor" name="Contractors" parent="menu_organization_root"
-        action="action_contractor" sequence="20" />
 </odoo>

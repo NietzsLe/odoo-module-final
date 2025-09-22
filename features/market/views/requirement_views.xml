@@ -19,7 +19,6 @@
                 <field name="currency_id" />
                 <field name="state" />
                 <field name="match_count" />
-                <field name="bid_count" />
                 <field name="start_date" />
                 <field name="end_date" />
                 <templates>
@@ -34,7 +33,7 @@
                                     </div>
                                     <div class="col-6 text-right">
                                         <span class="badge badge-pill"
-                                            t-attf-class="badge-#{record.state.raw_value == 'published' ? 'success' : (record.state.raw_value == 'awarded' ? 'primary' : 'secondary')}">
+                                            t-attf-class="badge-#{record.state.raw_value == 'waiting_match' ? 'success' : (record.state.raw_value == 'matched' ? 'primary' : 'secondary')}">
                                             <field name="state" />
                                         </span>
                                     </div>
@@ -85,11 +84,6 @@
                                             <i class="fa fa-handshake-o" /> <field name="match_count" />
                                             match </span>
                                     </div>
-                                    <div class="col-6">
-                                        <span class="badge badge-warning">
-                                            <i class="fa fa-file-text-o" /> <field name="bid_count" />
-                                            bid </span>
-                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -104,9 +98,11 @@
         <field name="name">vnfield.market.requirement.tree</field>
         <field name="model">vnfield.market.requirement</field>
         <field name="arch" type="xml">
-            <tree decoration-success="state == 'published'" decoration-primary="state == 'awarded'"
-                decoration-muted="state == 'cancelled'">
+            <tree decoration-success="state == 'waiting_match'"
+                decoration-primary="state == 'matched'"
+                decoration-muted="state == 'inactive'">
                 <field name="title" />
+                <field name="task_id" />
                 <field name="contractor_id" />
                 <field name="work_category" />
                 <field name="location" />
@@ -116,7 +112,6 @@
                 <field name="start_date" />
                 <field name="end_date" />
                 <field name="match_count" />
-                <field name="bid_count" />
                 <field name="state" />
             </tree>
         </field>
@@ -129,16 +124,11 @@
         <field name="arch" type="xml">
             <form>
                 <header>
-                    <button name="action_publish" type="object" string="Publish"
-                        invisible="state != 'draft'" class="btn-primary" />
                     <button name="action_find_matches" type="object" string="Find Partners"
-                        invisible="state not in ('published', 'matching')"
+                        invisible="state not in ('waiting_match', 'matched')"
                         class="btn-secondary" />
-                    <button name="action_send_invitations" type="object" string="Send Invitations"
-                        invisible="state not in ('matching', 'bidding')"
-                        class="btn-info" />
                     <field name="state" widget="statusbar"
-                        statusbar_visible="draft,published,matching,bidding,awarded" />
+                        statusbar_visible="waiting_match,matched,inactive" />
                 </header>
 
                 <sheet>
@@ -147,15 +137,13 @@
                             icon="fa-handshake-o">
                             <field string="Matches" name="match_count" widget="statinfo" />
                         </button>
-                        <button class="oe_stat_button" type="object" name="action_view_bids"
-                            icon="fa-file-text-o">
-                            <field string="Bids" name="bid_count" widget="statinfo" />
-                        </button>
+
                     </div>
 
                     <group>
                         <group>
                             <field name="title" />
+                            <field name="task_id" />
                             <field name="contractor_id" />
                             <field name="work_category" />
                             <field name="location" />
@@ -172,7 +160,6 @@
                         <page string="Description &amp; Requirements">
                             <group>
                                 <field name="description" widget="html" />
-                                <field name="skill_requirements" widget="many2many_tags" />
                                 <field name="required_certifications" />
                             </group>
                         </page>
@@ -191,13 +178,9 @@
                             </group>
                         </page>
 
-                        <page string="Matching &amp; Bids"
-                            invisible="state == 'draft'">> <group>
-                                <field name="capacity_profile_ids" widget="many2many_list"
-                                    mode="tree,form" />
-                                <field name="invitation_ids" widget="one2many_list" mode="tree,form" />
-                                <field name="bid_ids" widget="one2many_list" mode="tree,form" />
-                            </group>
+                        <page string="Matching Capacity Profiles" invisible="state == 'draft'">
+                            <field name="capacity_profile_ids" widget="many2many_list"
+                                mode="tree,form" />
                         </page>
                     </notebook>
                 </sheet>
@@ -215,13 +198,11 @@
                 <field name="contractor_id" />
                 <field name="work_category" />
                 <field name="location" />
-                <field name="skill_requirements" />
 
-                <filter string="Draft" name="draft" domain="[('state', '=', 'draft')]" />
-                <filter string="Published" name="published" domain="[('state', '=', 'published')]" />
-                <filter string="Matching" name="matching" domain="[('state', '=', 'matching')]" />
-                <filter string="Bidding" name="bidding" domain="[('state', '=', 'bidding')]" />
-                <filter string="Awarded" name="awarded" domain="[('state', '=', 'awarded')]" />
+                <filter string="Waiting Match" name="waiting_match"
+                    domain="[('state', '=', 'waiting_match')]" />
+                <filter string="Matched" name="matched" domain="[('state', '=', 'matched')]" />
+                <filter string="Inactive" name="inactive" domain="[('state', '=', 'inactive')]" />
 
                 <separator />
                 <filter string="My Requirements" name="my_requirements"
@@ -245,7 +226,7 @@
         <field name="name">Yêu cầu thuê ngoài</field>
         <field name="res_model">vnfield.market.requirement</field>
         <field name="view_mode">kanban,tree,form</field>
-        <field name="context">{'search_default_published': 1}</field>
+        <field name="context">{'search_default_waiting_match': 1}</field>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">
                 Tạo yêu cầu thuê ngoài đầu tiên!

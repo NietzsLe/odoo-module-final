@@ -106,6 +106,12 @@ class VnfieldTask(models.Model):
         string='Assigner',
         help='Người giao task'
     )
+    # Temp
+    executer_id = fields.Many2one(
+        'res.users',
+        string='Executer',
+        help='Người thực hiện task'
+    )
     
     verifier_id = fields.Many2one(
         'res.users',
@@ -350,6 +356,22 @@ class VnfieldTask(models.Model):
                 'default_task_id': self.id,
                 'active_id': self.id,
                 'active_model': 'vnfield.task',
+            },
+        }
+        
+    def action_send_task(self):
+        """
+        📋 ACTION: Giao task (chuyển sang assigned)
+        """
+        self.ensure_one()
+        return {
+            'type': 'ir.actions.act_window',
+            'name': 'Mapping Task',
+            'res_model': 'vnfield.task.mapping.wizard',
+            'view_mode': 'form',
+            'target': 'new',
+            'context': {
+                'executer': self.executer_id.id,
             },
         }
     

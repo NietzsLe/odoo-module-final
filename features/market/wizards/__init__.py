@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 
 # ═══════════════════════════════════════════════════════════
-# ═            🧙‍♂️ CS WIZARDS INITIALIZATION               ═
+# ═            🧙‍♂️ MARKET WIZARDS INITIALIZATION           ═
 # ═══════════════════════════════════════════════════════════
 
-# from . import cs_system_config_wizard
+from . import create_remote_requirement_wizard
+from . import create_remote_capacity_profile_wizard

@@ -33,6 +33,15 @@
                 <!-- MAIN CONFIGURATION SHEET -->
                 <sheet>
 
+                    <!-- BASIC SYSTEM CONFIGURATION -->
+                    <group name="basic_config" string="🏗️ Basic System Configuration">
+                        <group name="system_info" string="System Information">
+                            <field name="system_name"
+                                placeholder="e.g., VNField Central, Contractor ABC, etc."
+                                help="Unique name to identify this system instance" />
+                        </group>
+                    </group>
+
                     <!-- INTEGRATION SYSTEM CONNECTION -->
                     <group name="integration_connection"
                         string="🔗 Integration System Connection"

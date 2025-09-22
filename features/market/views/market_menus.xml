@@ -30,20 +30,31 @@
         action="action_capacity_profile"
         groups="base.group_user" />
 
-    <!-- Bid Invitations Menu -->
-    <menuitem id="menu_market_bid_invitations"
-        name="Bid Invitations"
+    <!-- ═══════════════════════════════════════════════════════════════════════════════ -->
+    <!-- 🌐 REMOTE DATA MENUS -->
+    <!-- ═══════════════════════════════════════════════════════════════════════════════ -->
+
+    <!-- Remote Data Submenu -->
+    <menuitem id="menu_market_remote"
+        name="Remote Data"
         parent="menu_market_root"
-        sequence="30"
-        action="action_bid_invitation"
+        sequence="50"
         groups="base.group_user" />
 
-    <!-- Bids Menu -->
-    <menuitem id="menu_market_bids"
-        name="Bids"
-        parent="menu_market_root"
-        sequence="40"
-        action="action_bid"
+    <!-- Remote Capacity Profiles Menu -->
+    <menuitem id="menu_market_remote_capacity_profiles"
+        name="Remote Capacity Profiles"
+        parent="menu_market_remote"
+        sequence="10"
+        action="action_remote_capacity_profile"
+        groups="base.group_user" />
+
+    <!-- Remote Requirements Menu -->
+    <menuitem id="menu_market_remote_requirements"
+        name="Remote Requirements"
+        parent="menu_market_remote"
+        sequence="20"
+        action="action_remote_requirement"
         groups="base.group_user" />
 
     <!-- ═══════════════════════════════════════════════════════════════════════════════ -->
@@ -55,14 +66,6 @@
         name="Configuration"
         parent="menu_market_root"
         sequence="90"
-        groups="base.group_system" />
-
-    <!-- Skills Menu -->
-    <menuitem id="menu_market_skills"
-        name="Kỹ năng"
-        parent="menu_market_config"
-        sequence="10"
-        action="action_skill"
         groups="base.group_system" />
 
 </odoo>

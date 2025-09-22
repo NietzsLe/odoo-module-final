@@ -22,7 +22,6 @@
                 <field name="state" />
                 <field name="current_workload" />
                 <field name="match_count" />
-                <field name="bid_count" />
                 <templates>
                     <t t-name="kanban-box">
                         <div class="oe_kanban_card oe_kanban_global_click">
@@ -35,7 +34,7 @@
                                     </div>
                                     <div class="col-4 text-right">
                                         <span class="badge badge-pill"
-                                            t-attf-class="badge-#{record.state.raw_value == 'active' ? 'success' : 'secondary'}">
+                                            t-attf-class="badge-#{record.state.raw_value == 'waiting_match' ? 'success' : (record.state.raw_value == 'matched' ? 'primary' : 'secondary')}">
                                             <field name="state" />
                                         </span>
                                     </div>
@@ -96,11 +95,6 @@
                                             <i class="fa fa-handshake-o" /> <field name="match_count" />
                                             match </span>
                                     </div>
-                                    <div class="col-6">
-                                        <span class="badge badge-warning">
-                                            <i class="fa fa-file-text-o" /> <field name="bid_count" />
-                                            bid </span>
-                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -115,7 +109,7 @@
         <field name="name">vnfield.market.capacity.profile.tree</field>
         <field name="model">vnfield.market.capacity.profile</field>
         <field name="arch" type="xml">
-            <tree decoration-success="state == 'active'" decoration-muted="state == 'inactive'">
+            <tree decoration-success="state == 'waiting_match'" decoration-primary="state == 'matched'" decoration-muted="state == 'inactive'">
                 <field name="title" />
                 <field name="contractor_id" />
                 <field name="work_category" />
@@ -126,7 +120,6 @@
                 <field name="currency_id" />
                 <field name="current_workload" />
                 <field name="match_count" />
-                <field name="bid_count" />
                 <field name="state" />
             </tree>
         </field>
@@ -144,8 +137,6 @@
                     <button name="action_find_matches" type="object"
                         string="Find Matching Requirements"
                         invisible="state != 'active'" class="btn-secondary" />
-                    <button name="action_submit_bid" type="object" string="Submit Bid"
-                        invisible="state != 'active'" class="btn-info" />
                     <field name="state" widget="statusbar" statusbar_visible="draft,active,inactive" />
                 </header>
 
@@ -154,14 +145,6 @@
                         <button class="oe_stat_button" type="object" name="action_view_matches"
                             icon="fa-handshake-o">
                             <field string="Matches" name="match_count" widget="statinfo" />
-                        </button>
-                        <button class="oe_stat_button" type="object" name="action_view_invitations"
-                            icon="fa-envelope">
-                            <field string="Invitations" name="invitation_count" widget="statinfo" />
-                        </button>
-                        <button class="oe_stat_button" type="object" name="action_view_bids"
-                            icon="fa-file-text-o">
-                            <field string="Bids" name="bid_count" widget="statinfo" />
                         </button>
                     </div>
 
@@ -181,10 +164,9 @@
                     </group>
 
                     <notebook>
-                        <page string="Description &amp; Skills">
+                        <page string="Description">
                             <group>
                                 <field name="description" widget="html" />
-                                <field name="skill_ids" widget="many2many_tags" />
                             </group>
                         </page>
 
@@ -207,15 +189,8 @@
                             </group>
                         </page>
 
-                        <page string="Matching &amp; Bids"
-                            invisible="state == 'draft'">> <group>
-                                <field name="requirement_ids" widget="many2many_list"
-                                    mode="tree,form" />
-                                <field name="received_invitation_ids" widget="one2many_list"
-                                    mode="tree,form" />
-                                <field name="submitted_bid_ids" widget="one2many_list"
-                                    mode="tree,form" />
-                            </group>
+                        <page string="Matching Requirements" invisible="state == 'draft'">
+                            <field name="requirement_ids" widget="many2many_list" mode="tree,form" />
                         </page>
                     </notebook>
                 </sheet>
@@ -232,11 +207,10 @@
                 <field name="title" />
                 <field name="contractor_id" />
                 <field name="work_category" />
-                <field name="skill_ids" />
 
-                <filter string="Active" name="active" domain="[('state', '=', 'active')]" />
-                <filter string="Draft" name="draft" domain="[('state', '=', 'draft')]" />
-                <filter string="Paused" name="inactive" domain="[('state', '=', 'inactive')]" />
+                <filter string="Waiting Match" name="waiting_match" domain="[('state', '=', 'waiting_match')]" />
+                <filter string="Matched" name="matched" domain="[('state', '=', 'matched')]" />
+                <filter string="Inactive" name="inactive" domain="[('state', '=', 'inactive')]" />
 
                 <separator />
                 <filter string="Available" name="available"
@@ -266,7 +240,7 @@
         <field name="name">Hồ sơ năng lực</field>
         <field name="res_model">vnfield.market.capacity.profile</field>
         <field name="view_mode">kanban,tree,form</field>
-        <field name="context">{'search_default_active': 1}</field>
+        <field name="context">{'search_default_waiting_match': 1}</field>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">
                 Tạo hồ sơ năng lực đầu tiên!

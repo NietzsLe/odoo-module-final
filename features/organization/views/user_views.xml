@@ -286,7 +286,4 @@
         <field name="search_view_id" ref="view_user_search_inherit" />
         <field name="target">current</field>
     </record>
-
-    <menuitem id="menu_user" name="Users" parent="menu_organization_root" action="action_user"
-        sequence="30" />
 </odoo>

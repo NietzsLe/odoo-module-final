@@ -1,5 +1,9 @@
 # -*- coding: utf-8 -*-
 from odoo import models, fields, api, _
+from odoo.exceptions import ValidationError
+import logging
+
+_logger = logging.getLogger(__name__)
 
 # ===========================================
 # =         🏢 CONTRACTOR MODEL             =
@@ -23,6 +27,11 @@ class Contractor(models.Model):
         ('external', 'External - Bên ngoài'), 
         ('shared', 'Shared - Liên nhà thầu')
     ], string='Contractor Type', default='internal', required=True)
+    
+    representative_url = fields.Char(
+        string='Representative Server URL', 
+        help='Link HTTP để kiểm tra server của contractor'
+    )
     
     project_director_ids_readonly = fields.Boolean(
         compute='_compute_project_director_ids_readonly',
@@ -82,7 +91,7 @@ class Contractor(models.Model):
     project_ids = fields.Many2many(
         'vnfield.project',
         'project_contractor_rel',
-        'contractor_id', 
+        'contractor_id',
         'project_id',
         string='Projects',
         help='Các projects mà contractor này tham gia'
@@ -273,3 +282,183 @@ class Contractor(models.Model):
             #         }
             #     }
             pass
+
+    def action_check_server_status(self):
+        """
+        🔗 Kiểm tra trạng thái server của contractor qua representative_url
+        Returns notification action
+        """
+        self.ensure_one()
+        
+        if not self.representative_url:
+            return {
+                'type': 'ir.actions.client',
+                'tag': 'display_notification',
+                'params': {
+                    'type': 'danger',
+                    'title': '❌ No URL',
+                    'message': 'No representative server URL configured.',
+                    'sticky': True,
+                }
+            }
+        
+        try:
+            import requests
+            response = requests.get(self.representative_url, timeout=5)
+            if response.status_code == 200:
+                msg = f'Server is ONLINE. Status code: 200'
+                msg_type = 'success'
+                title = '✅ Server Online'
+            else:
+                msg = f'Server responded with status code: {response.status_code}'
+                msg_type = 'warning'
+                title = '⚠️ Server Issue'
+        except Exception as e:
+            msg = f'Failed to connect: {str(e)}'
+            msg_type = 'danger'
+            title = '❌ Connection Failed'
+        
+        return {
+            'type': 'ir.actions.client',
+            'tag': 'display_notification',
+            'params': {
+                'type': msg_type,
+                'title': title,
+                'message': msg,
+                'sticky': False,
+            }
+        }
+
+    # ─────────────────────────────────────────────
+    # ▶ RPC ENDPOINTS: API endpoints cho external systems
+    # ─────────────────────────────────────────────
+
+    @api.model
+    def rpc_register_contractor(self, contractor_data):
+        """
+        🌐 RPC ENDPOINT: Đăng ký contractor từ external system
+        
+        Args:
+            contractor_data (dict): Thông tin contractor cần đăng ký
+                - name (str): Tên contractor
+                - description (str): Mô tả
+                - contractor_type (str): Loại contractor (internal/external/shared)
+                - email (str): Email liên hệ
+                - phone (str): Số điện thoại
+                - address (str): Địa chỉ
+                - website (str): Website
+                - external_id (str, optional): ID từ hệ thống external
+        
+        Returns:
+            dict: Kết quả đăng ký
+                - success (bool): Thành công hay không
+                - contractor_id (int): ID của contractor được tạo
+                - message (str): Thông báo
+                - data (dict): Thông tin contractor đã tạo
+        
+        Raises:
+            ValidationError: Nếu dữ liệu không hợp lệ
+            AccessError: Nếu không có quyền truy cập
+        """
+        try:
+            # 🔍 Validate required fields
+            required_fields = ['name', 'contractor_type']
+            missing_fields = [field for field in required_fields if not contractor_data.get(field)]
+            if missing_fields:
+                return {
+                    'success': False,
+                    'message': f'Missing required fields: {", ".join(missing_fields)}',
+                    'contractor_id': None,
+                    'data': None
+                }
+            
+            # 🔍 Validate contractor_type
+            valid_types = ['internal', 'external', 'shared']
+            if contractor_data.get('contractor_type') not in valid_types:
+                return {
+                    'success': False,
+                    'message': f'Invalid contractor_type. Must be one of: {", ".join(valid_types)}',
+                    'contractor_id': None,
+                    'data': None
+                }
+            
+            # 🔍 Check if contractor with same external_id already exists
+            external_id = contractor_data.get('external_id')
+            if external_id:
+                existing = self.search([('external_id', '=', external_id)], limit=1)
+                if existing:
+                    return {
+                        'success': False,
+                        'message': f'Contractor with external_id "{external_id}" already exists (ID: {existing.id})',
+                        'contractor_id': existing.id,
+                        'data': {
+                            'id': existing.id,
+                            'name': existing.name,
+                            'external_id': existing.external_id,
+                            'contractor_type': existing.contractor_type
+                        }
+                    }
+            
+            # 🔍 Check if contractor with same name already exists
+            existing_name = self.search([('name', '=', contractor_data.get('name'))], limit=1)
+            if existing_name:
+                return {
+                    'success': False,
+                    'message': f'Contractor with name "{contractor_data.get("name")}" already exists (ID: {existing_name.id})',
+                    'contractor_id': existing_name.id,
+                    'data': {
+                        'id': existing_name.id,
+                        'name': existing_name.name,
+                        'external_id': existing_name.external_id,
+                        'contractor_type': existing_name.contractor_type
+                    }
+                }
+            
+            # 🏗️ Create contractor
+            contractor_vals = {
+                'name': contractor_data.get('name'),
+                'description': contractor_data.get('description', ''),
+                'contractor_type': contractor_data.get('contractor_type'),
+                'external_id': contractor_data.get('external_id'),
+            }
+            
+            # 🔧 Set director_id if provided, otherwise use current user
+            if contractor_data.get('director_id'):
+                contractor_vals['director_id'] = contractor_data.get('director_id')
+            
+            contractor = self.create(contractor_vals)
+            
+            # 📋 Prepare response data
+            response_data = {
+                'id': contractor.id,
+                'name': contractor.name,
+                'description': contractor.description,
+                'contractor_type': contractor.contractor_type,
+                'external_id': contractor.external_id,
+                'director_id': contractor.director_id.id if contractor.director_id else None,
+                'director_name': contractor.director_id.name if contractor.director_id else None,
+                'create_date': contractor.create_date.isoformat() if contractor.create_date else None,
+            }
+            
+            return {
+                'success': True,
+                'message': f'Contractor "{contractor.name}" registered successfully',
+                'contractor_id': contractor.id,
+                'data': response_data
+            }
+            
+        except ValidationError as e:
+            return {
+                'success': False,
+                'message': f'Validation error: {str(e)}',
+                'contractor_id': None,
+                'data': None
+            }
+        except Exception as e:
+            _logger.error(f"Error in rpc_register_contractor: {str(e)}")
+            return {
+                'success': False,
+                'message': f'Unexpected error: {str(e)}',
+                'contractor_id': None,
+                'data': None
+            }

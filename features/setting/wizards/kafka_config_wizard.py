@@ -556,7 +556,7 @@ class KafkaConfigWizard(models.TransientModel):
                     'message': 'This is a test message for pub/sub functionality'
                 }
                 
-                pubsub_service = self.env['vnfield.pubsub.service']
+                pubsub_service = self.env['vnfield.pubsub.service'].create({})
                 topic = 'vnfield_pubsub_test'
                 
                 _logger.info(f"📤 About to publish message: {test_message}")

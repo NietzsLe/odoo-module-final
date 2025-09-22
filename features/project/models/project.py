@@ -125,6 +125,16 @@ class Project(models.Model):
     )
 
     # ─────────────────────────────────────────────
+    # ▶ OWNER RELATIONSHIP
+    # ─────────────────────────────────────────────
+    
+    owner_contractor_id = fields.Many2one(
+        'vnfield.contractor',
+        string='Project Owner',
+        help='Contractor sở hữu dự án này'
+    )
+    
+    # ─────────────────────────────────────────────
     # ▶ MAIN CONTRACTOR FIELD
     # ─────────────────────────────────────────────
     main_contractor_id = fields.Many2one(
@@ -179,6 +189,24 @@ class Project(models.Model):
     )
     
     # ─────────────────────────────────────────────
+    # ▶ INVITATION RELATIONSHIP
+    # ─────────────────────────────────────────────
+    
+    invitation_ids = fields.One2many(
+        'vnfield.project.invitation',
+        'project_id',
+        string='Invitations',
+        help='Các lời mời tham gia dự án'
+    )
+    
+    invitation_count = fields.Integer(
+        string='Invitation Count',
+        compute='_compute_invitation_count',
+        store=True,
+        help='Số lượng lời mời'
+    )
+    
+    # ─────────────────────────────────────────────
     # ▶ OUTSOURCED RELATIONSHIP
     # ─────────────────────────────────────────────
     outsourced_task_id = fields.Many2one(
@@ -188,6 +216,12 @@ class Project(models.Model):
         ondelete='set null',
         index=True,
         unique=True
+    )
+
+    source_task_id = fields.Integer(
+        string='Source Task ID',
+        help='ID số của task gốc khi project này là outsource',
+        index=True
     )
 
     is_outsourced = fields.Boolean(
@@ -200,10 +234,10 @@ class Project(models.Model):
     # ▶ COMPUTED METHODS
     # ─────────────────────────────────────────────
     
-    @api.depends('outsourced_task_id')
+    @api.depends('outsourced_task_id', 'source_task_id')
     def _compute_is_outsourced(self):
         for rec in self:
-            rec.is_outsourced = bool(rec.outsourced_task_id)
+            rec.is_outsourced = bool(rec.outsourced_task_id) or bool(rec.source_task_id)
     
     @api.depends('task_ids')
     def _compute_task_count(self):
@@ -225,6 +259,12 @@ class Project(models.Model):
                 completed_tasks = len(record.task_ids.filtered(lambda t: t.status == 'completed'))
                 total_tasks = len(record.task_ids)
                 record.progress = (completed_tasks / total_tasks) * 100.0 if total_tasks > 0 else 0.0
+    
+    @api.depends('invitation_ids')
+    def _compute_invitation_count(self):
+        """Tính số lượng invitation"""
+        for record in self:
+            record.invitation_count = len(record.invitation_ids)
     
     # ─────────────────────────────────────────────
     # ▶ VALIDATION METHODS
@@ -375,12 +415,42 @@ class Project(models.Model):
             'context': dict(self.env.context, default_project_id=self.id),
         }
 
+    def action_invite_contractor(self):
+        """Mở wizard để mời contractor tham gia"""
+        return {
+            'type': 'ir.actions.act_window',
+            'name': 'Invite Contractor',
+            'res_model': 'vnfield.project.invitation',
+            'view_mode': 'form',
+            'target': 'new',
+            'context': {
+                'default_project_id': self.id,
+                'default_inviter_contractor_id': self.owner_contractor_id.id,
+                'default_subject': f'Invitation to join project: {self.name}'
+            }
+        }
+    
+    def action_view_invitations(self):
+        """Xem danh sách invitation"""
+        return {
+            'type': 'ir.actions.act_window',
+            'name': 'Project Invitations',
+            'res_model': 'vnfield.project.invitation',
+            'view_mode': 'tree,form',
+            'domain': [('project_id', '=', self.id)],
+            'context': {'default_project_id': self.id}
+        }
+
     # ─────────────────────────────────────────────
     # ▶ OVERRIDE METHODS
     # ─────────────────────────────────────────────
     
     @api.model
     def create(self, vals):
+        # Tự động generate code nếu chưa có
+        if not vals.get('code'):
+            vals['code'] = self._generate_project_code()
+        
         # Nếu chưa gán owner_contractor_id thì lấy contractor của user tạo
         if not vals.get('owner_contractor_id'):
             contractor = getattr(self.env.user, 'contractor_id', False)

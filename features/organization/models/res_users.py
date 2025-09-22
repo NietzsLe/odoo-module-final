@@ -17,6 +17,7 @@ class ResUsers(models.Model):
     )
     
     contractor_id = fields.Many2one('vnfield.contractor', string='Contractor')
+    subcontractor_id = fields.Many2one('vnfield.subcontractor', string='Subcontractor')
     external_id = fields.Char(string='External ID', help='ID trên hệ tích hợp nếu đã đăng ký')
     external_login = fields.Char(string='External Login')
     external_password = fields.Char(string='External Password')
@@ -290,9 +291,14 @@ class ResUsers(models.Model):
             
             # Produce message đến external system
             try:
+                # Get system_name từ config
+                config_param = self.env['ir.config_parameter'].sudo()
+                system_name = config_param.get_param('vnfield.system_name', 'Unknown System')
+                
                 # Chuẩn bị message data
                 message_data = {
                     'action': 'register_user',
+                    'source': system_name,
                     'destination': 'external_system',
                     'user_data': {
                         'name': record.name,
@@ -315,11 +321,10 @@ class ResUsers(models.Model):
                 }
                 
                 # Get topic từ config
-                config_param = self.env['ir.config_parameter'].sudo()
-                topic = config_param.get_param('vnfield.produce_topic', 'user_registration')
+                topic = config_param.get_param('vnfield.kafka.topic', 'vnfield')
                 
                 # Produce message
-                pubsub_service = self.env['vnfield.pubsub.service']
+                pubsub_service = self.env['vnfield.pubsub.service'].create({})
                 result = pubsub_service.produce_message(topic, message_data)
                 
                 if result and result.get('success'):
@@ -351,44 +356,100 @@ class ResUsers(models.Model):
                     }
                 }
 
+    @api.model
     def consume(self):
         """
         Consume message from pubsub_service, xử lý qua message_handler callback.
         """
         config_param = self.env['ir.config_parameter'].sudo()
-        topic = config_param.get_param('vnfield.consume_topic', 'default_topic')
-        pubsub_service = self.env['vnfield.pubsub.service']
+        topic = config_param.get_param('vnfield.kafka.topic', 'vnfield')
+        system_name = config_param.get_param('vnfield.system_name', 'Unknown System')
+        
+        pubsub_service = self.env['vnfield.pubsub.service'].create({})
+        print(f"DEBUG: Consuming messages from topic: {topic} with group_id: {system_name}")
+        
         # Truyền message_handler làm callback cho consume_message
-        return pubsub_service.consume_message(topic, timeout=30, callback=self.message_handler)
+        return pubsub_service.consume_messages(topic, group_id=system_name, timeout=30, message_handler=self.message_handler)
 
     def message_handler(self, headers, value):
         """
-    Xử lý message: kiểm tra destination, tìm contractor, chia nhánh action name để gọi handler_* với handle_type='consume'.
+        Xử lý message: lọc message theo destination, chia nhánh action name để gọi handler_* với handle_type='consume'.
+        Chỉ xử lý message có destination trùng với system_name hiện tại.
         """
-        destination = value.get('destination')
-        if not destination:
-            return {'result': 'no_destination'}
-        Contractor = self.env['vnfield.contractor']
-        contractor = Contractor.search([
-            ('contractor_type', '=', 'shared'),
-            ('external_id', '=', destination)
-        ], limit=1)
-        if not contractor:
-            return {'result': 'destination_not_found'}
+        # 🔍 FILTER: Chỉ xử lý message có destination là system này
+        config_param = self.env['ir.config_parameter'].sudo()
+        current_system_name = config_param.get_param('vnfield.system_name', 'Unknown System')
+        message_destination = value.get('destination')
+        
+        # Bỏ qua message không có destination
+        if not message_destination:
+            return {
+                'result': 'message_ignored', 
+                'reason': 'No destination specified in message'
+            }
+        
+        # Bỏ qua message không dành cho system này
+        if message_destination != current_system_name:
+            return {
+                'result': 'message_ignored',
+                'reason': 'Message not for this system',
+                'current_system': current_system_name,
+                'message_destination': message_destination
+            }
+        
         action_name = value.get('action')
         vals = value.get('vals', {})
         extra = value.get('extra', {})
-        if action_name == 'write':
-            return self.handler_write(vals, handle_type='consume', extra=extra)
-        elif action_name == 'create':
-            return self.handler_create(vals, handle_type='consume', extra=extra)
-        elif action_name == 'delete':
-            return self.handler_delete(handle_type='consume', extra=extra)
-        elif action_name == 'register_user':
-            return self.handler_register_user(handle_type='consume', extra=extra)
-        elif action_name == 'add_to_project':
-            project_id = value.get('project_id')
-            return self.handler_add_to_project(handle_type='consume', project_id=project_id, extra=extra)
+        
+        # 📨 XỬ LÝ THEO ACTION NAME
+        if action_name == 'register_user_map':
+            # Xử lý response từ external system về việc đăng ký user
+            external_id = vals.get('external_id')
+            user_id = vals.get('user_id')
+            
+            if external_id and user_id:
+                # Tìm user và cập nhật external_id
+                user = self.env['res.users'].sudo().browse(user_id)
+                if user.exists():
+                    user.write({'external_id': external_id})
+                    return {
+                        'result': 'success',
+                        'action': 'register_user_map',
+                        'message': f'Updated external_id for user {user.name}'
+                    }
+            
+            return {
+                'result': 'error',
+                'action': 'register_user_map',
+                'message': 'Missing external_id or user_id in message'
+            }
+        
+        elif action_name == 'create_user':
+            # Tạo sync_request record với JSON content từ message
+            try:
+                sync_request = self.env['vnfield.sync.request'].sudo().create({
+                    'activity_name': f"Create User Request - {vals.get('name', 'Unknown')}",
+                    'description': f"Message content: {str(value)}",  # Lưu toàn bộ message content trong description
+                    'sync_type': 'import',  # Sử dụng 'import' thay vì 'user_sync'
+                    'priority': 'normal',   # Sử dụng 'normal' thay vì 'medium'
+                })
+                
+                return {
+                    'result': 'success',
+                    'action': 'create_user',
+                    'message': f'Created sync_request record with ID: {sync_request.id}',
+                    'sync_request_id': sync_request.id
+                }
+                
+            except Exception as e:
+                return {
+                    'result': 'error',
+                    'action': 'create_user',
+                    'message': f'Failed to create sync_request: {str(e)}'
+                }
+        
         else:
-            return {'result': 'unknown_action', 'action': action_name}
-
+            return {
+                'result': 'error',
+                'reason': f'Unknown action: {action_name}'
+            }

@@ -398,79 +398,6 @@ class ProjectInvitation(models.Model):
 # =         🏗️ ENHANCED PROJECT MODEL       =
 # ===========================================
 
-class ProjectEnhanced(models.Model):
-    """Mở rộng Project model để thêm owner contractor"""
-    _inherit = 'vnfield.project'
-    
-    # ─────────────────────────────────────────────
-    # ▶ OWNER RELATIONSHIP
-    # ─────────────────────────────────────────────
-    
-    owner_contractor_id = fields.Many2one(
-        'vnfield.contractor',
-        string='Project Owner',
-        required=True,
-        help='Contractor sở hữu dự án này'
-    )
-    
-    # ─────────────────────────────────────────────
-    # ▶ INVITATION RELATIONSHIP
-    # ─────────────────────────────────────────────
-    
-    invitation_ids = fields.One2many(
-        'vnfield.project.invitation',
-        'project_id',
-        string='Invitations',
-        help='Các lời mời tham gia dự án'
-    )
-    
-    invitation_count = fields.Integer(
-        string='Invitation Count',
-        compute='_compute_invitation_count',
-        store=True,
-        help='Số lượng lời mời'
-    )
-    
-    # ─────────────────────────────────────────────
-    # ▶ COMPUTED METHODS FOR INVITATIONS
-    # ─────────────────────────────────────────────
-    
-    @api.depends('invitation_ids')
-    def _compute_invitation_count(self):
-        """Tính số lượng invitation"""
-        for record in self:
-            record.invitation_count = len(record.invitation_ids)
-    
-    # ─────────────────────────────────────────────
-    # ▶ BUSINESS METHODS
-    # ─────────────────────────────────────────────
-    
-    def action_invite_contractor(self):
-        """Mở wizard để mời contractor tham gia"""
-        return {
-            'type': 'ir.actions.act_window',
-            'name': 'Invite Contractor',
-            'res_model': 'vnfield.project.invitation',
-            'view_mode': 'form',
-            'target': 'new',
-            'context': {
-                'default_project_id': self.id,
-                'default_inviter_contractor_id': self.owner_contractor_id.id,
-                'default_subject': f'Invitation to join project: {self.name}'
-            }
-        }
-    
-    def action_view_invitations(self):
-        """Xem danh sách invitation"""
-        return {
-            'type': 'ir.actions.act_window',
-            'name': 'Project Invitations',
-            'res_model': 'vnfield.project.invitation',
-            'view_mode': 'tree,form',
-            'domain': [('project_id', '=', self.id)],
-            'context': {'default_project_id': self.id}
-        }
-
 # ===========================================
 # =    🏗️ PROJECT INVITATION DEPENDENCIES   =
 # ===========================================
@@ -479,7 +406,7 @@ class ProjectEnhanced(models.Model):
 
 # Core Relationships:
 # - vnfield.project.invitation: Main invitation model
-# - vnfield.project: Enhanced với owner_contractor_id và invitation relationships  
+# - vnfield.project: Base project model 
 # - vnfield.contractor: Inviter và invitee contractors
 # - res.users: Inviter user và responder user
 

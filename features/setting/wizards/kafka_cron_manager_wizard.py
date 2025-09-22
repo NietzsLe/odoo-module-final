@@ -13,31 +13,16 @@ _logger = logging.getLogger(__name__)
 
 class KafkaCronManagerWizard(models.TransientModel):
     """
-    🎯 CHỨC NĂNG: Wizard quản lý các Kafka cronjob consumers
+    🎯 CHỨC NĂNG: Wizard quản lý Kafka universal consumer cronjob
     
     Wizard này cho phép:
-    - Xem trạng thái các cronjob Kafka consumers
-    -         # 🔍 Get model reference
-        model_obj = self.env['ir.model'].search([
-            ('model', '=', config['model'])
-        ], limit=1)
-        
-        if not model_obj:
-            raise ValidationError(_("Model %s not found") % config['model'])
-        
-        # 🆕 Create cron jobnjob cho từng model
+    - Xem trạng thái universal consumer cronjob
+    - Start/Stop universal consumer
     - Cấu hình thông số consumer
-    - Monitor hoạt động của từng consumer
+    - Monitor hoạt động consumer
     
-    📋 MODELS ĐƯỢC QUẢN LÝ:
-    - vnfield.project: Project management
-    - vnfield.task: Task management  
-    - vnfield.approver: Approval workflow
-    - vnfield.approval: Approval process
-    - vnfield.approval.step: Approval steps
-    - vnfield.team: Team management
-    - res.users: User management
-    - vnfield.contractor: Contractor management
+    📋 UNIVERSAL CONSUMER:
+    - vnfield.kafka.universal.consumer: Universal consumer cho tất cả VNField messages
     """
     _name = 'vnfield.kafka.cron.manager'
     _description = 'Kafka Cron Job Manager'
@@ -71,95 +56,34 @@ class KafkaCronManagerWizard(models.TransientModel):
     )
     
     # ═══════════════════════════════════════════
-    # 📊 MODEL CONSUMER STATUS
+    # 📊 KAFKA CONSUMER STATUS (SINGLE CONSUMER)
     # ═══════════════════════════════════════════
     
-    # Project Consumer
-    project_consumer_active = fields.Boolean('🏗️ Project Consumer', compute='_compute_consumer_status')
-    project_consumer_id = fields.Many2one('ir.cron', string='Project Cron Job', compute='_compute_consumer_status')
-    project_topic = fields.Char('Project Topic', default=lambda self: self._get_topic_default('project'))
-    project_last_run = fields.Datetime('Project Last Run', compute='_compute_consumer_status')
-
-    # Task Consumer  
-    task_consumer_active = fields.Boolean('📋 Task Consumer', compute='_compute_consumer_status')
-    task_consumer_id = fields.Many2one('ir.cron', string='Task Cron Job', compute='_compute_consumer_status')
-    task_topic = fields.Char('Task Topic', default=lambda self: self._get_topic_default('task'))
-    task_last_run = fields.Datetime('Task Last Run', compute='_compute_consumer_status')
-
-    # Approver Consumer
-    approver_consumer_active = fields.Boolean('👤 Approver Consumer', compute='_compute_consumer_status')
-    approver_consumer_id = fields.Many2one('ir.cron', string='Approver Cron Job', compute='_compute_consumer_status')
-    approver_topic = fields.Char('Approver Topic', default=lambda self: self._get_topic_default('approver'))
-    approver_last_run = fields.Datetime('Approver Last Run', compute='_compute_consumer_status')
-
-    # Approval Consumer
-    approval_consumer_active = fields.Boolean('✅ Approval Consumer', compute='_compute_consumer_status')
-    approval_consumer_id = fields.Many2one('ir.cron', string='Approval Cron Job', compute='_compute_consumer_status')
-    approval_topic = fields.Char('Approval Topic', default=lambda self: self._get_topic_default('approval'))
-    approval_last_run = fields.Datetime('Approval Last Run', compute='_compute_consumer_status')
-
-    # Approval Step Consumer
-    approval_step_consumer_active = fields.Boolean('🔄 Approval Step Consumer', compute='_compute_consumer_status')
-    approval_step_consumer_id = fields.Many2one('ir.cron', string='Approval Step Cron Job', compute='_compute_consumer_status')
-    approval_step_topic = fields.Char('Approval Step Topic', default=lambda self: self._get_topic_default('approval_step'))
-    approval_step_last_run = fields.Datetime('Approval Step Last Run', compute='_compute_consumer_status')
-
-    # Team Consumer
-    team_consumer_active = fields.Boolean('👥 Team Consumer', compute='_compute_consumer_status')
-    team_consumer_id = fields.Many2one('ir.cron', string='Team Cron Job', compute='_compute_consumer_status')
-    team_topic = fields.Char('Team Topic', default=lambda self: self._get_topic_default('team'))
-    team_last_run = fields.Datetime('Team Last Run', compute='_compute_consumer_status')
-
-    # User Consumer
-    user_consumer_active = fields.Boolean('👨‍💼 User Consumer', compute='_compute_consumer_status')
-    user_consumer_id = fields.Many2one('ir.cron', string='User Cron Job', compute='_compute_consumer_status')
-    user_topic = fields.Char('User Topic', default=lambda self: self._get_topic_default('user'))
-    user_last_run = fields.Datetime('User Last Run', compute='_compute_consumer_status')
-
-    # Contractor Consumer
-    contractor_consumer_active = fields.Boolean('🏢 Contractor Consumer', compute='_compute_consumer_status')
-    contractor_consumer_id = fields.Many2one('ir.cron', string='Contractor Cron Job', compute='_compute_consumer_status')
-    contractor_topic = fields.Char('Contractor Topic', default=lambda self: self._get_topic_default('contractor'))
-    contractor_last_run = fields.Datetime('Contractor Last Run', compute='_compute_consumer_status')
+    # Single Consumer for all VNField events
+    consumer_active = fields.Boolean('� VNField Consumer', compute='_compute_consumer_status')
+    consumer_id = fields.Many2one('ir.cron', string='Consumer Cron Job', compute='_compute_consumer_status')
+    topic_name = fields.Char('VNField Topic', default=lambda self: self._get_topic_default())
+    last_run = fields.Datetime('Last Run', compute='_compute_consumer_status')
+    next_run = fields.Datetime('Next Run', compute='_compute_consumer_status')
 
     @api.model
-    def _get_topic_default(self, key):
+    def _get_topic_default(self):
         param = self.env['ir.config_parameter'].sudo()
-        return param.get_param(f'vnfield.kafka.topics.{key}', '')
+        return param.get_param('vnfield.kafka.topic', 'vnfield')
 
     def write(self, vals):
-        topic_fields = {
-            'project_topic': 'vnfield.kafka.topics.project',
-            'task_topic': 'vnfield.kafka.topics.task',
-            'approval_topic': 'vnfield.kafka.topics.approval',
-            'approval_step_topic': 'vnfield.kafka.topics.approval_step',
-            'approver_topic': 'vnfield.kafka.topics.approver',
-            'team_topic': 'vnfield.kafka.topics.team',
-            'user_topic': 'vnfield.kafka.topics.user',
-            'contractor_topic': 'vnfield.kafka.topics.contractor',
-        }
-        param = self.env['ir.config_parameter'].sudo()
-        for field, param_key in topic_fields.items():
-            if field in vals:
-                param.set_param(param_key, vals[field])
+        # Update topic config parameter when topic_name is changed
+        if 'topic_name' in vals:
+            param = self.env['ir.config_parameter'].sudo()
+            param.set_param('vnfield.kafka.topic', vals['topic_name'])
         return super().write(vals)
 
     @api.model
     def create(self, vals):
-        topic_fields = {
-            'project_topic': 'vnfield.kafka.topics.project',
-            'task_topic': 'vnfield.kafka.topics.task',
-            'approval_topic': 'vnfield.kafka.topics.approval',
-            'approval_step_topic': 'vnfield.kafka.topics.approval_step',
-            'approver_topic': 'vnfield.kafka.topics.approver',
-            'team_topic': 'vnfield.kafka.topics.team',
-            'user_topic': 'vnfield.kafka.topics.user',
-            'contractor_topic': 'vnfield.kafka.topics.contractor',
-        }
-        param = self.env['ir.config_parameter'].sudo()
-        for field, param_key in topic_fields.items():
-            if field in vals:
-                param.set_param(param_key, vals[field])
+        # Set topic config parameter when topic_name is provided
+        if 'topic_name' in vals:
+            param = self.env['ir.config_parameter'].sudo()
+            param.set_param('vnfield.kafka.topic', vals['topic_name'])
         return super().create(vals)
     
     # ═══════════════════════════════════════════
@@ -180,7 +104,7 @@ class KafkaCronManagerWizard(models.TransientModel):
     # ⚙️ GLOBAL CRON CONFIGURATION
     # ═══════════════════════════════════════════
     
-    default_interval_number = fields.Integer('🕐 Default Interval Number', default=30, 
+    default_interval_number = fields.Integer('🕐 Default Interval Number', default=1, 
                                             help='Default interval number for new consumers')
     default_interval_type = fields.Selection([
         ('minutes', 'Minutes'),
@@ -196,202 +120,44 @@ class KafkaCronManagerWizard(models.TransientModel):
     
     default_numbercall = fields.Integer('🔢 Default Number of Calls', default=-1,
                                       help='Default number of times to execute (-1 = unlimited)')
-    default_code = fields.Text('📝 Default Code', 
-                              default='env["vnfield.project"].create_kafka_message_handler()()',
-                              help='Default Python code to execute for consumers')
-    
     # ═══════════════════════════════════════════
-    # 🔧 INDIVIDUAL CONSUMER CONFIGURATION
+    # 🔧 SINGLE CONSUMER CONFIGURATION
     # ═══════════════════════════════════════════
     
-    # Project Consumer Config
-    project_interval_number = fields.Integer('🕐 Project Interval', default=30)
-    project_interval_type = fields.Selection([
-        ('seconds', 'Seconds'),
+    # Consumer Config
+    interval_number = fields.Integer('🕐 Consumer Interval', default=1)
+    interval_type = fields.Selection([
         ('minutes', 'Minutes'), 
         ('hours', 'Hours'),
         ('days', 'Days')
-    ], string='Project Interval Type', default='seconds')
-    project_priority = fields.Integer('📊 Project Priority', default=5)
-    project_numbercall = fields.Integer('🔢 Project Number of Calls', default=-1,
-                                       help='Number of times to execute (-1 = unlimited)')
-    project_code = fields.Text('📝 Project Code', 
-                              default='env["vnfield.project"].create_kafka_message_handler()()',
-                              help='Python code to execute for project consumer')
-    
-    # Task Consumer Config  
-    task_interval_number = fields.Integer('🕐 Task Interval', default=30)
-    task_interval_type = fields.Selection([
-        ('seconds', 'Seconds'),
-        ('minutes', 'Minutes'),
-        ('hours', 'Hours'), 
-        ('days', 'Days')
-    ], string='Task Interval Type', default='seconds')
-    task_priority = fields.Integer('📊 Task Priority', default=5)
-    task_numbercall = fields.Integer('🔢 Task Number of Calls', default=-1,
-                                    help='Number of times to execute (-1 = unlimited)')
-    task_code = fields.Text('📝 Task Code', 
-                           default='env["vnfield.task"].create_kafka_message_handler()()',
-                           help='Python code to execute for task consumer')
-    
-    # Approval Consumer Config
-    approval_interval_number = fields.Integer('🕐 Approval Interval', default=30)
-    approval_interval_type = fields.Selection([
-        ('seconds', 'Seconds'),
-        ('minutes', 'Minutes'),
-        ('hours', 'Hours'),
-        ('days', 'Days')
-    ], string='Approval Interval Type', default='seconds')
-    approval_priority = fields.Integer('📊 Approval Priority', default=5)
-    approval_numbercall = fields.Integer('🔢 Approval Number of Calls', default=-1,
-                                        help='Number of times to execute (-1 = unlimited)')
-    approval_code = fields.Text('📝 Approval Code', 
-                               default='env["vnfield.approval"].create_kafka_message_handler()()',
-                               help='Python code to execute for approval consumer')
-    
-    # Approver Consumer Config
-    approver_interval_number = fields.Integer('🕐 Approver Interval', default=30)
-    approver_interval_type = fields.Selection([
-        ('seconds', 'Seconds'),
-        ('minutes', 'Minutes'),
-        ('hours', 'Hours'),
-        ('days', 'Days')
-    ], string='Approver Interval Type', default='seconds')
-    approver_priority = fields.Integer('📊 Approver Priority', default=5)
-    approver_numbercall = fields.Integer('🔢 Approver Number of Calls', default=-1,
-                                        help='Number of times to execute (-1 = unlimited)')
-    approver_code = fields.Text('📝 Approver Code', 
-                               default='env["vnfield.approver"].create_kafka_message_handler()()',
-                               help='Python code to execute for approver consumer')
-    
-    # Team Consumer Config
-    team_interval_number = fields.Integer('🕐 Team Interval', default=30)
-    team_interval_type = fields.Selection([
-        ('seconds', 'Seconds'),
-        ('minutes', 'Minutes'),
-        ('hours', 'Hours'),
-        ('days', 'Days')
-    ], string='Team Interval Type', default='seconds')
-    team_priority = fields.Integer('📊 Team Priority', default=5)
-    team_numbercall = fields.Integer('🔢 Team Number of Calls', default=-1,
-                                    help='Number of times to execute (-1 = unlimited)')
-    team_code = fields.Text('📝 Team Code', 
-                           default='env["vnfield.team"].create_kafka_message_handler()()',
-                           help='Python code to execute for team consumer')
-    
-    # User Consumer Config
-    user_interval_number = fields.Integer('🕐 User Interval', default=30)
-    user_interval_type = fields.Selection([
-        ('seconds', 'Seconds'),
-        ('minutes', 'Minutes'),
-        ('hours', 'Hours'),
-        ('days', 'Days')
-    ], string='User Interval Type', default='seconds')
-    user_priority = fields.Integer('📊 User Priority', default=5)
-    user_numbercall = fields.Integer('🔢 User Number of Calls', default=-1,
-                                    help='Number of times to execute (-1 = unlimited)')
-    user_code = fields.Text('📝 User Code', 
-                           default='env["res.users"].create_kafka_message_handler()()',
-                           help='Python code to execute for user consumer')
-    
-    # Contractor Consumer Config
-    contractor_interval_number = fields.Integer('🕐 Contractor Interval', default=30)
-    contractor_interval_type = fields.Selection([
-        ('seconds', 'Seconds'),
-        ('minutes', 'Minutes'),
-        ('hours', 'Hours'),
-        ('days', 'Days')
-    ], string='Contractor Interval Type', default='seconds')
-    contractor_priority = fields.Integer('📊 Contractor Priority', default=5)
-    contractor_numbercall = fields.Integer('🔢 Contractor Number of Calls', default=-1,
-                                          help='Number of times to execute (-1 = unlimited)')
-    contractor_code = fields.Text('📝 Contractor Code', 
-                                 default='env["vnfield.contractor"].create_kafka_message_handler()()',
-                                 help='Python code to execute for contractor consumer')
+    ], string='Consumer Interval Type', default='minutes')
+    priority = fields.Integer('📊 Consumer Priority', default=5)
+    numbercall = fields.Integer('🔢 Consumer Number of Calls', default=-1,
+                               help='Number of times to execute (-1 = unlimited)')
+    code = fields.Text('📝 Consumer Code', 
+                      default='env["vnfield.sync.request"].consume()',
+                      help='Python code to execute for universal consumer')
     
     # ═══════════════════════════════════════════
-    # 🔧 CONSUMER CONFIGURATION MAPPING
+    # 🔧 SINGLE CONSUMER CONFIGURATION MAPPING
     # ═══════════════════════════════════════════
     
     @api.model
     def _get_consumer_mapping(self):
         """
-        🗺️ Mapping giữa models và cron job configurations
+        🗺️ Single universal consumer configuration
         
         Returns:
-            dict: Mapping configuration cho từng model
+            dict: Universal consumer configuration
         """
         return {
-            'project': {
-                'model': 'vnfield.project',
-                'cron_name': 'Kafka Consumer - Project',
-                'cron_code': 'env["vnfield.project"].create_kafka_message_handler()()',
-                'topic_suffix': 'project',
-                'description': 'Consumer for project management messages',
-                'interval': 30,  # seconds
-                'priority': 5
-            },
-            'task': {
-                'model': 'vnfield.task',
-                'cron_name': 'Kafka Consumer - Task',
-                'cron_code': 'env["vnfield.task"].create_kafka_message_handler()()',
-                'topic_suffix': 'task',
-                'description': 'Consumer for task management messages',
-                'interval': 30,
-                'priority': 5
-            },
-            'approver': {
-                'model': 'vnfield.approver',
-                'cron_name': 'Kafka Consumer - Approver',
-                'cron_code': 'env["vnfield.approver"].create_kafka_message_handler()()',
-                'topic_suffix': 'approver',
-                'description': 'Consumer for approver workflow messages',
-                'interval': 30,
-                'priority': 5
-            },
-            'approval': {
-                'model': 'vnfield.approval',
-                'cron_name': 'Kafka Consumer - Approval',
-                'cron_code': 'env["vnfield.approval"].create_kafka_message_handler()()',
-                'topic_suffix': 'approval',
-                'description': 'Consumer for approval process messages',
-                'interval': 30,
-                'priority': 5
-            },
-            'approval_step': {
-                'model': 'vnfield.approval.step',
-                'cron_name': 'Kafka Consumer - Approval Step',
-                'cron_code': 'env["vnfield.approval.step"].create_kafka_message_handler()()',
-                'topic_suffix': 'approval_step',
-                'description': 'Consumer for approval step messages',
-                'interval': 30,
-                'priority': 5
-            },
-            'team': {
-                'model': 'vnfield.team',
-                'cron_name': 'Kafka Consumer - Team',
-                'cron_code': 'env["vnfield.team"].create_kafka_message_handler()()',
-                'topic_suffix': 'team',
-                'description': 'Consumer for team management messages',
-                'interval': 30,
-                'priority': 5
-            },
-            'user': {
-                'model': 'res.users',
-                'cron_name': 'Kafka Consumer - User',
-                'cron_code': 'env["res.users"].create_kafka_message_handler()()',
-                'topic_suffix': 'user',
-                'description': 'Consumer for user management messages',
-                'interval': 30,
-                'priority': 5
-            },
-            'contractor': {
-                'model': 'vnfield.contractor',
-                'cron_name': 'Kafka Consumer - Contractor',
-                'cron_code': 'env["vnfield.contractor"].create_kafka_message_handler()()',
-                'topic_suffix': 'contractor',
-                'description': 'Consumer for contractor management messages',
-                'interval': 30,
+            'vnfield_universal': {
+                'model': 'vnfield.sync.request',
+                'cron_name': 'Kafka Consumer - VNField Universal',
+                'cron_code': 'env["vnfield.sync.request"].consume()',
+                'topic_suffix': 'vnfield',
+                'description': 'Universal consumer for all VNField messages',
+                'interval': 1,  # minutes
                 'priority': 5
             }
         }
@@ -421,59 +187,30 @@ class KafkaCronManagerWizard(models.TransientModel):
             record.default_group_id = config_param.get_param('vnfield.kafka.default_group_id', 'vnfield_consumer_group')
     
     @api.depends()
-    def _compute_topics(self):
-        """🏷️ Generate topic names cho từng model"""
-        for record in self:
-            config_param = self.env['ir.config_parameter'].sudo()
-            topic_prefix = config_param.get_param('vnfield.kafka.topic_prefix', 'vnfield')
-            
-            mapping = record._get_consumer_mapping()
-            for model_key, config in mapping.items():
-                topic_field = f"{model_key}_topic"
-                topic_name = f"{topic_prefix}_{config['topic_suffix']}"
-                setattr(record, topic_field, topic_name)
-    
-    @api.depends()
     def _compute_consumer_status(self):
-        """📊 Compute trạng thái của từng consumer"""
+        """📊 Compute trạng thái của universal consumer"""
         for record in self:
             mapping = record._get_consumer_mapping()
+            config = mapping['vnfield_universal']
             
-            for model_key, config in mapping.items():
-                # 🔍 Tìm cron job tương ứng
-                # 🐞 FIX: Odoo 17+ có thể đổi field 'name' thành 'cron_name' hoặc field khác
-                # Thử tìm theo 'cron_name', nếu không có thì fallback về 'name'
-                cron_job = self.env['ir.cron'].search([
-                    ('cron_name', '=', config['cron_name'])
-                ], limit=1)
-                
-                # 📊 Set status fields
-                active_field = f"{model_key}_consumer_active"
-                cron_field = f"{model_key}_consumer_id"
-                last_run_field = f"{model_key}_last_run"
-                
-                setattr(record, active_field, cron_job.active if cron_job else False)
-                setattr(record, cron_field, cron_job.id if cron_job else False)
-                setattr(record, last_run_field, cron_job.lastcall if cron_job else False)
+            # � Tìm cron job tương ứng
+            cron_job = self.env['ir.cron'].search([
+                ('cron_name', '=', config['cron_name'])
+            ], limit=1)
+            
+            # 📊 Set status fields
+            record.consumer_active = cron_job.active if cron_job else False
+            record.consumer_id = cron_job.id if cron_job else False
+            record.last_run = cron_job.lastcall if cron_job else False
+            record.next_run = cron_job.nextcall if cron_job else False
     
-    @api.depends('project_consumer_active', 'task_consumer_active', 'approver_consumer_active',
-                 'approval_consumer_active', 'approval_step_consumer_active', 'team_consumer_active',
-                 'user_consumer_active', 'contractor_consumer_active')
+    @api.depends('consumer_active')
     def _compute_statistics(self):
         """📈 Compute consumer statistics"""
         for record in self:
-            mapping = record._get_consumer_mapping()
-            total = len(mapping)
-            
-            active = 0
-            for model_key in mapping.keys():
-                active_field = f"{model_key}_consumer_active"
-                if getattr(record, active_field):
-                    active += 1
-            
-            record.total_consumers = total
-            record.active_consumers = active
-            record.inactive_consumers = total - active
+            record.total_consumers = 1
+            record.active_consumers = 1 if record.consumer_active else 0
+            record.inactive_consumers = 0 if record.consumer_active else 1
     
     @api.depends()
     def _compute_permissions(self):
@@ -485,70 +222,17 @@ class KafkaCronManagerWizard(models.TransientModel):
     # ⚙️ CRON CONFIGURATION METHODS  
     # ═══════════════════════════════════════════
     
-    def _get_cron_values(self, consumer_type):
-        """🛠️ Lấy cấu hình cron cho từng loại consumer"""
-        config_map = {
-            'project': {
-                'interval_number': self.project_interval_number,
-                'interval_type': self.project_interval_type,
-                'priority': self.project_priority,
-                'numbercall': self.project_numbercall,
-                'code': self.project_code,
-            },
-            'task': {
-                'interval_number': self.task_interval_number,
-                'interval_type': self.task_interval_type,
-                'priority': self.task_priority,
-                'numbercall': self.task_numbercall,
-                'code': self.task_code,
-            },
-            'approval': {
-                'interval_number': self.approval_interval_number,
-                'interval_type': self.approval_interval_type,
-                'priority': self.approval_priority,
-                'numbercall': self.approval_numbercall,
-                'code': self.approval_code,
-            },
-            'approver': {
-                'interval_number': self.approver_interval_number,
-                'interval_type': self.approver_interval_type,
-                'priority': self.approver_priority,
-                'numbercall': self.approver_numbercall,
-                'code': self.approver_code,
-            },
-            'team': {
-                'interval_number': self.team_interval_number,
-                'interval_type': self.team_interval_type,
-                'priority': self.team_priority,
-                'numbercall': self.team_numbercall,
-                'code': self.team_code,
-            },
-            'user': {
-                'interval_number': self.user_interval_number,
-                'interval_type': self.user_interval_type,
-                'priority': self.user_priority,
-                'numbercall': self.user_numbercall,
-                'code': self.user_code,
-            },
-            'contractor': {
-                'interval_number': self.contractor_interval_number,
-                'interval_type': self.contractor_interval_type,
-                'priority': self.contractor_priority,
-                'numbercall': self.contractor_numbercall,
-                'code': self.contractor_code,
-            }
+    def _get_cron_values(self, consumer_type='vnfield_universal'):
+        """🛠️ Lấy cấu hình cron cho universal consumer"""
+        return {
+            'interval_number': self.interval_number,
+            'interval_type': self.interval_type,
+            'priority': self.priority,
+            'numbercall': self.numbercall,
+            'code': self.code,
         }
-        
-        # 📝 Fallback to default nếu không có config riêng
-        return config_map.get(consumer_type, {
-            'interval_number': self.default_interval_number,
-            'interval_type': self.default_interval_type,
-            'priority': self.default_priority,
-            'numbercall': self.default_numbercall,
-            'code': self.default_code,
-        })
     
-    def _update_cron_configuration(self, cron_record, consumer_type):
+    def _update_cron_configuration(self, cron_record, consumer_type='vnfield_universal'):
         """🔧 Cập nhật cấu hình cron job"""
         if not cron_record:
             return False
@@ -574,27 +258,17 @@ class KafkaCronManagerWizard(models.TransientModel):
             return False
     
     def action_apply_global_config(self):
-        """🌍 Áp dụng cấu hình global cho tất cả consumers"""
+        """🌍 Áp dụng cấu hình global cho universal consumer"""
         # 💡 NOTE(assistant): Đã bỏ permission check - sử dụng ACL thay thế
             
-        updated_count = 0
-        consumers = ['project', 'task', 'approval', 'approver', 'team', 'user', 'contractor']
-        
-        for consumer_type in consumers:
-            # 🔍 Tìm cron job hiện tại
-            cron_field = f'{consumer_type}_consumer_id'
-            if hasattr(self, cron_field):
-                cron_record = getattr(self, cron_field)
-                if cron_record and self._update_cron_configuration(cron_record, consumer_type):
-                    updated_count += 1
-        
-        if updated_count > 0:
+        # 🔍 Tìm cron job hiện tại
+        if self.consumer_id and self._update_cron_configuration(self.consumer_id, 'vnfield_universal'):
             return {
                 'type': 'ir.actions.client',
                 'tag': 'display_notification',
                 'params': {
                     'title': '✅ Configuration Applied',
-                    'message': f'Updated {updated_count} consumer configurations successfully!',
+                    'message': 'Updated universal consumer configuration successfully!',
                     'type': 'success',
                     'sticky': False,
                 }
@@ -605,48 +279,29 @@ class KafkaCronManagerWizard(models.TransientModel):
                 'tag': 'display_notification',
                 'params': {
                     'title': '⚠️ No Updates',
-                    'message': 'No active consumers found to update.',
+                    'message': 'No active consumer found to update.',
                     'type': 'warning',
                     'sticky': False,
                 }
             }
 
     def action_load_current_config(self):
-        """🔄 Load cấu hình hiện tại từ các cron job active"""
+        """🔄 Load cấu hình hiện tại từ universal consumer cron job"""
         self.ensure_one()
         
-        # Mapping từ consumer type sang fields
-        consumer_fields = {
-            'project': ('project_interval_number', 'project_interval_type', 'project_priority'),
-            'task': ('task_interval_number', 'task_interval_type', 'task_priority'),
-            'approval': ('approval_interval_number', 'approval_interval_type', 'approval_priority'),
-            'approver': ('approver_interval_number', 'approver_interval_type', 'approver_priority'),
-            'team': ('team_interval_number', 'team_interval_type', 'team_priority'),
-            'user': ('user_interval_number', 'user_interval_type', 'user_priority'),
-            'contractor': ('contractor_interval_number', 'contractor_interval_type', 'contractor_priority'),
-        }
-        
-        loaded_count = 0
-        
-        for consumer_type, (number_field, type_field, priority_field) in consumer_fields.items():
-            # 🔍 Lấy cron job hiện tại
-            cron_field = f'{consumer_type}_consumer_id'
-            if hasattr(self, cron_field):
-                cron_record = getattr(self, cron_field)
-                if cron_record:
-                    # 📥 Load cấu hình từ cron job
-                    setattr(self, number_field, cron_record.interval_number)
-                    setattr(self, type_field, cron_record.interval_type)
-                    setattr(self, priority_field, cron_record.priority)
-                    loaded_count += 1
-        
-        if loaded_count > 0:
+        # 🔍 Lấy cron job hiện tại
+        if self.consumer_id:
+            # 📥 Load cấu hình từ cron job
+            self.interval_number = self.consumer_id.interval_number
+            self.interval_type = self.consumer_id.interval_type
+            self.priority = self.consumer_id.priority
+            
             return {
                 'type': 'ir.actions.client',
                 'tag': 'display_notification',
                 'params': {
                     'title': '📥 Configuration Loaded',
-                    'message': f'Loaded configuration from {loaded_count} active consumers!',
+                    'message': 'Loaded configuration from active universal consumer!',
                     'type': 'success',
                     'sticky': False,
                 }
@@ -657,7 +312,7 @@ class KafkaCronManagerWizard(models.TransientModel):
                 'tag': 'display_notification',
                 'params': {
                     'title': '⚠️ No Configuration Found',
-                    'message': 'No active consumers found to load configuration from.',
+                    'message': 'No active consumer found to load configuration from.',
                     'type': 'warning',
                     'sticky': False,
                 }
@@ -667,37 +322,20 @@ class KafkaCronManagerWizard(models.TransientModel):
         """📡 Áp dụng cấu hình topic vào ir.config_parameter"""
         self.ensure_one()
         
-        # 📋 Mapping topic fields với config parameter keys
-        topic_mapping = {
-            'project_topic': 'vnfield.kafka.topics.project',
-            'task_topic': 'vnfield.kafka.topics.task', 
-            'approval_topic': 'vnfield.kafka.topics.approval',
-            'approval_step_topic': 'vnfield.kafka.topics.approval_step',
-            'approver_topic': 'vnfield.kafka.topics.approver',
-            'team_topic': 'vnfield.kafka.topics.team',
-            'user_topic': 'vnfield.kafka.topics.user',
-            'contractor_topic': 'vnfield.kafka.topics.contractor',
-        }
-        
-        updated_count = 0
         ConfigParam = self.env['ir.config_parameter'].sudo()
         
         try:
-            for field_name, param_key in topic_mapping.items():
-                if hasattr(self, field_name):
-                    topic_value = getattr(self, field_name)
-                    if topic_value:
-                        # 🔄 Cập nhật hoặc tạo mới config parameter
-                        ConfigParam.set_param(param_key, topic_value)
-                        updated_count += 1
-                        _logger.info(f"✅ Updated topic config: {param_key} = {topic_value}")
+            if self.topic_name:
+                # 🔄 Cập nhật hoặc tạo mới config parameter
+                ConfigParam.set_param('vnfield.kafka.topic', self.topic_name)
+                _logger.info(f"✅ Updated topic config: vnfield.kafka.topic = {self.topic_name}")
             
             return {
                 'type': 'ir.actions.client',
                 'tag': 'display_notification',
                 'params': {
                     'title': '✅ Topic Configuration Applied',
-                    'message': f'Updated {updated_count} topic configurations in ir.config_parameter!',
+                    'message': 'Updated universal topic configuration in ir.config_parameter!',
                     'type': 'success',
                     'sticky': False,
                 }
@@ -720,12 +358,12 @@ class KafkaCronManagerWizard(models.TransientModel):
     # 🎯 ACTION METHODS
     # ═══════════════════════════════════════════
     
-    def action_start_consumer(self, model_key):
+    def action_start_consumer(self, model_key='vnfield_universal'):
         """
-        ▶️ Start consumer cho một model cụ thể
+        ▶️ Start universal consumer
         
         Args:
-            model_key (str): Key của model (project, task, etc.)
+            model_key (str): Key của model (default: vnfield_universal)
         """
         self.ensure_one()
         mapping = self._get_consumer_mapping()
@@ -743,7 +381,7 @@ class KafkaCronManagerWizard(models.TransientModel):
         if not cron_job:
             # 🆕 Tạo cron job mới
             cron_job = self._create_consumer_cron(model_key, config)
-            _logger.info(f"Created new Kafka consumer cron job for {model_key}: {cron_job.name}")
+            _logger.info(f"Created new Kafka universal consumer cron job: {cron_job.name}")
         else:
             # ✅ Activate existing cron job
             cron_job.write({'active': True})
@@ -766,7 +404,7 @@ class KafkaCronManagerWizard(models.TransientModel):
             }
         }
     
-    def action_stop_consumer(self, model_key):
+    def action_stop_consumer(self, model_key='vnfield_universal'):
         """
         ⏹️ Stop consumer cho một model cụ thể
         
@@ -873,151 +511,104 @@ class KafkaCronManagerWizard(models.TransientModel):
     # ═══════════════════════════════════════════
     
     def action_start_all_consumers(self):
-        """▶️ Start tất cả consumers"""
+        """▶️ Start universal consumer"""
         self.ensure_one()
-        mapping = self._get_consumer_mapping()
-        started_count = 0
         
-        for model_key in mapping.keys():
-            try:
-                self.action_start_consumer(model_key)
-                started_count += 1
-            except Exception as e:
-                _logger.error(f"Failed to start consumer for {model_key}: {str(e)}")
-        
-        return {
-            'type': 'ir.actions.client',
-            'tag': 'display_notification',
-            'params': {
-                'type': 'success',
-                'title': _('Bulk Action Completed'),
-                'message': _('Started %d out of %d consumers') % (started_count, len(mapping)),
-                'sticky': False,
+        try:
+            self.action_start_consumer('vnfield_universal')
+            return {
+                'type': 'ir.actions.client',
+                'tag': 'display_notification',
+                'params': {
+                    'type': 'success',
+                    'title': _('Consumer Started'),
+                    'message': _('Universal VNField consumer started successfully'),
+                    'sticky': False,
+                }
             }
-        }
+        except Exception as e:
+            _logger.error(f"Failed to start universal consumer: {str(e)}")
+            return {
+                'type': 'ir.actions.client',
+                'tag': 'display_notification',
+                'params': {
+                    'type': 'error',
+                    'title': _('Start Failed'),
+                    'message': _('Failed to start universal consumer: %s') % str(e),
+                    'sticky': True,
+                }
+            }
     
     def action_stop_all_consumers(self):
-        """⏹️ Stop tất cả consumers"""
+        """⏹️ Stop universal consumer"""
         self.ensure_one()
-        mapping = self._get_consumer_mapping()
-        stopped_count = 0
         
-        for model_key in mapping.keys():
-            try:
-                self.action_stop_consumer(model_key)
-                stopped_count += 1
-            except Exception as e:
-                _logger.error(f"Failed to stop consumer for {model_key}: {str(e)}")
-        
-        return {
-            'type': 'ir.actions.client',
-            'tag': 'display_notification',
-            'params': {
-                'type': 'success',
-                'title': _('Bulk Action Completed'),
-                'message': _('Stopped %d out of %d consumers') % (stopped_count, len(mapping)),
-                'sticky': False,
+        try:
+            self.action_stop_consumer('vnfield_universal')
+            return {
+                'type': 'ir.actions.client',
+                'tag': 'display_notification',
+                'params': {
+                    'type': 'success',
+                    'title': _('Consumer Stopped'),
+                    'message': _('Universal VNField consumer stopped successfully'),
+                    'sticky': False,
+                }
             }
-        }
+        except Exception as e:
+            _logger.error(f"Failed to stop universal consumer: {str(e)}")
+            return {
+                'type': 'ir.actions.client',
+                'tag': 'display_notification',
+                'params': {
+                    'type': 'error',
+                    'title': _('Stop Failed'),
+                    'message': _('Failed to stop universal consumer: %s') % str(e),
+                    'sticky': True,
+                }
+            }
     
     def action_restart_all_consumers(self):
-        """🔄 Restart tất cả consumers"""
+        """🔄 Restart universal consumer"""
         self.ensure_one()
         
-        # ⏹️ Stop all first
-        self.action_stop_all_consumers()
+        # ⏹️ Stop first
+        self.action_stop_consumer('vnfield_universal')
         
-        # ⏱️ Wait a moment (simulate)
+        # ⏱️ Wait a moment
         import time
         time.sleep(1)
         
-        # ▶️ Start all
+        # ▶️ Start again
         return self.action_start_all_consumers()
 
     # ═══════════════════════════════════════════
-    # 🎯 INDIVIDUAL CONSUMER ACTIONS
+    # 🎯 UNIVERSAL CONSUMER ACTIONS
     # ═══════════════════════════════════════════
     
-    def action_start_project_consumer(self):
-        """▶️ Start Project Consumer"""
-        return self.action_start_consumer('project')
+    def action_start_universal_consumer(self):
+        """▶️ Start Universal Consumer"""
+        return self.action_start_consumer('vnfield_universal')
     
-    def action_stop_project_consumer(self):
-        """⏹️ Stop Project Consumer"""
-        return self.action_stop_consumer('project')
-    
-    def action_start_task_consumer(self):
-        """▶️ Start Task Consumer"""
-        return self.action_start_consumer('task')
-    
-    def action_stop_task_consumer(self):
-        """⏹️ Stop Task Consumer"""
-        return self.action_stop_consumer('task')
-    
-    def action_start_approver_consumer(self):
-        """▶️ Start Approver Consumer"""
-        return self.action_start_consumer('approver')
-    
-    def action_stop_approver_consumer(self):
-        """⏹️ Stop Approver Consumer"""
-        return self.action_stop_consumer('approver')
-    
-    def action_start_approval_consumer(self):
-        """▶️ Start Approval Consumer"""
-        return self.action_start_consumer('approval')
-    
-    def action_stop_approval_consumer(self):
-        """⏹️ Stop Approval Consumer"""
-        return self.action_stop_consumer('approval')
-    
-    def action_start_approval_step_consumer(self):
-        """▶️ Start Approval Step Consumer"""
-        return self.action_start_consumer('approval_step')
-    
-    def action_stop_approval_step_consumer(self):
-        """⏹️ Stop Approval Step Consumer"""
-        return self.action_stop_consumer('approval_step')
-    
-    def action_start_team_consumer(self):
-        """▶️ Start Team Consumer"""
-        return self.action_start_consumer('team')
-    
-    def action_stop_team_consumer(self):
-        """⏹️ Stop Team Consumer"""
-        return self.action_stop_consumer('team')
-    
-    def action_start_user_consumer(self):
-        """▶️ Start User Consumer"""
-        return self.action_start_consumer('user')
-    
-    def action_stop_user_consumer(self):
-        """⏹️ Stop User Consumer"""
-        return self.action_stop_consumer('user')
-    
-    def action_start_contractor_consumer(self):
-        """▶️ Start Contractor Consumer"""
-        return self.action_start_consumer('contractor')
-    
-    def action_stop_contractor_consumer(self):
-        """⏹️ Stop Contractor Consumer"""
-        return self.action_stop_consumer('contractor')
-
+    def action_stop_universal_consumer(self):
+        """⏹️ Stop Universal Consumer"""
+        return self.action_stop_consumer('vnfield_universal')
     # ═══════════════════════════════════════════
     # 🔧 UTILITY METHODS
     # ═══════════════════════════════════════════
     
     def action_view_cron_jobs(self):
-        """📋 Xem tất cả Kafka cron jobs"""
+        """📋 Xem universal Kafka cron job"""
         self.ensure_one()
         mapping = self._get_consumer_mapping()
-        cron_names = [config['cron_name'] for config in mapping.values()]
+        config = mapping['vnfield_universal']
         
         return {
-            'name': _('Kafka Consumer Cron Jobs'),
+            'name': _('VNField Universal Consumer Cron Job'),
             'type': 'ir.actions.act_window',
             'res_model': 'ir.cron',
             'view_mode': 'tree,form',
-            'domain': [('name', 'in', cron_names)],
+            'domain': [('cron_name', '=', config['cron_name'])],
             'context': {'create': False},
             'target': 'current',
         }

@@ -55,9 +55,17 @@ class VnfieldTeam(models.Model):
     contractor_id = fields.Many2one(
         'vnfield.contractor',
         string='Contractor',
-        required=True,
+        required=False,
         ondelete='cascade',
         help='Contractor mà team này đại diện'
+    )
+    
+    subcontractor_id = fields.Many2one(
+        'vnfield.subcontractor',
+        string='Subcontractor',
+        required=False,
+        ondelete='cascade',
+        help='Subcontractor mà team này đại diện'
     )
     
     project_id = fields.Many2one(

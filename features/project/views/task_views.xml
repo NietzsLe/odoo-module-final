@@ -59,6 +59,11 @@
                     <button name="action_cancel_task" type="object"
                         string="Cancel Task"
                         invisible="status in ['completed', 'canceled']" />
+                    <!-- Temp -->
+                    <button name="action_send_task" type="object"
+                        string="Map external contractor"
+                        class="oe_highlight"
+                        invisible="status != 'draft'" />
 
                     <field name="status" widget="statusbar"
                         statusbar_visible="draft,planning,in-progress,review,completed" />
@@ -90,6 +95,8 @@
                                     </group>
                                     <group string="Assignment Info">
                                         <field name="assigner_id" readonly="1" />
+                                        <!-- Temp -->
+                                        <field name="executer_id" />
                                         <field name="verifier_id" readonly="1" />
                                         <field name="is_outsourced" readonly="1" />
                                         <field name="contractor_assignee_id" readonly="1"

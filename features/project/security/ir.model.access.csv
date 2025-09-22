@@ -55,3 +55,5 @@ access_task_assignment_wizard_project_manager,task.assignment.wizard.project.man
 access_task_assignment_wizard_team_leader,task.assignment.wizard.team.leader,model_vnfield_task_assignment_wizard,vnfield.group_vnfield_team_leader,1,1,1,1
 access_task_assignment_wizard_user,task.assignment.wizard.user,model_vnfield_task_assignment_wizard,base.group_user,1,1,1,1
 access_task_assignment_wizard_system,task.assignment.wizard.system,model_vnfield_task_assignment_wizard,base.group_system,1,1,1,1
+access_task_mapping_wizard_user,task.mapping.wizard.user,model_vnfield_task_mapping_wizard,base.group_user,1,1,1,1
+access_task_mapping_wizard_system,task.mapping.wizard.system,model_vnfield_task_mapping_wizard,base.group_system,1,1,1,1

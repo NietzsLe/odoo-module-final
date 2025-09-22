@@ -359,7 +359,7 @@
     <!--
         ─────────────────────────────────────────────────────────────────────────────────────────────────── -->
 
-    <record id="action_vnfield_team" model="ir.actions.act_window">
+    <record id="action_team" model="ir.actions.act_window">
         <field name="name">Teams</field>
         <field name="type">ir.actions.act_window</field>
         <field name="res_model">vnfield.team</field>
@@ -381,12 +381,6 @@
     <!-- ▶ MENU ITEMS                                                                                            -->
     <!--
         ─────────────────────────────────────────────────────────────────────────────────────────────────── -->
-
-    <menuitem id="menu_vnfield_team"
-        name="Teams"
-        parent="menu_organization_root"
-        action="action_vnfield_team"
-        sequence="30" />
 
 </odoo>
 

@@ -77,3 +77,18 @@ class TaskAssignmentWizard(models.TransientModel):
             'status': 'planning',
         })
         return {'type': 'ir.actions.act_window_close'}
+
+    def action_create_remote_requirement(self):
+        """Mở wizard tạo remote requirement với task_id hiện tại"""
+        self.ensure_one()
+        return {
+            'type': 'ir.actions.act_window',
+            'name': 'Create Remote Requirement',
+            'res_model': 'vnfield.market.create.remote.requirement.wizard',
+            'view_mode': 'form',
+            'target': 'new',
+            'context': {
+                'default_task_id': self.task_id.id,
+                'from_task_assignment': True,
+            }
+        }

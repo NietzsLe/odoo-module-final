@@ -1,36 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
 
-    <!-- Kafka Cron Manager Form View -->
+    <!-- Kafka Universal Consumer Manager Form View -->
     <record id="view_kafka_cron_manager_form" model="ir.ui.view">
         <field name="name">vnfield.kafka.cron.manager.form</field>
         <field name="model">vnfield.kafka.cron.manager</field>
         <field name="arch" type="xml">
-            <form string="Kafka Consumer Management">
-                <!-- Hidden Permission Fields (REMOVED - Use ACL instead) -->
-                <!-- 💡 NOTE(assistant): Đã bỏ is_admin và can_create_cron fields -->
-
+            <form string="Kafka Universal Consumer Management">
                 <header>
-                    <!-- Bulk Actions -->
-                    <button name="action_start_all_consumers" type="object"
-                        string="Start All" class="btn-success"
-                        help="Start all Kafka consumers" />
+                    <!-- Universal Consumer Actions -->
+                    <button name="action_start_universal_consumer" type="object"
+                        string="Start Consumer" class="btn-success"
+                        help="Start VNField universal consumer" />
 
-                    <button name="action_stop_all_consumers" type="object"
-                        string="Stop All" class="btn-warning"
-                        help="Stop all Kafka consumers" />
+                    <button name="action_stop_universal_consumer" type="object"
+                        string="Stop Consumer" class="btn-warning"
+                        help="Stop VNField universal consumer" />
 
                     <button name="action_restart_all_consumers" type="object"
-                        string="Restart All" class="btn-primary"
-                        help="Restart all Kafka consumers" />
+                        string="Restart Consumer" class="btn-primary"
+                        help="Restart VNField universal consumer" />
 
                     <button name="action_refresh_status" type="object"
                         string="Refresh" class="btn-secondary"
                         help="Refresh consumer status" />
 
                     <button name="action_view_cron_jobs" type="object"
-                        string="View Cron Jobs" class="btn-info"
-                        help="View all Kafka cron jobs" />
+                        string="View Cron Job" class="btn-info"
+                        help="View universal consumer cron job" />
                 </header>
 
                 <sheet>
@@ -41,295 +38,69 @@
                         </h1>
                     </div>
 
-                    <!-- System Status (REMOVED) -->
-                    <!-- 💡 NOTE(assistant): Đã bỏ System Status section -->
-
-                    <!-- Permission Status (REMOVED - Use ACL instead) -->
-                    <!-- 💡 NOTE(assistant): Đã bỏ thông báo view-only mode -->
-
                     <notebook>
-                        <!-- Project and Task Management -->
-                        <page string="Project and Task" name="project_task">
+                        <!-- Universal Consumer Status -->
+                        <page string="Universal Consumer" name="universal_consumer">
                             <group>
-                                <!-- Project Consumer -->
-                                <group name="project_consumer" string="Project Consumer">
-                                    <field name="project_consumer_active"
-                                        widget="boolean_toggle" />
-                                    <field name="project_topic" readonly="1" />
-                                    <field name="project_last_run" readonly="1" />
-                                    <div class="mt8">
-                                        <button name="action_start_project_consumer"
-                                            type="object"
-                                            string="Start" class="btn-success btn-sm"
-                                            invisible="project_consumer_active" />
-                                        <button name="action_stop_project_consumer"
-                                            type="object"
-                                            string="Stop" class="btn-warning btn-sm"
-                                            invisible="not project_consumer_active" />
-                                    </div>
+                                <group name="consumer_status" string="Consumer Status">
+                                    <field name="consumer_active" widget="boolean_toggle" />
+                                    <field name="consumer_id" readonly="1" />
+                                    <field name="last_run" readonly="1" />
+                                    <field name="next_run" readonly="1" />
                                 </group>
 
-                                <!-- Task Consumer -->
-                                <group name="task_consumer" string="Task Consumer">
-                                    <field name="task_consumer_active" widget="boolean_toggle" />
-                                    <field name="task_topic" readonly="1" />
-                                    <field name="task_last_run" readonly="1" />
-                                    <div class="mt8">
-                                        <button name="action_start_task_consumer" type="object"
-                                            string="Start" class="btn-success btn-sm"
-                                            invisible="task_consumer_active" />
-                                        <button name="action_stop_task_consumer" type="object"
-                                            string="Stop" class="btn-warning btn-sm"
-                                            invisible="not task_consumer_active" />
-                                    </div>
+                                <group name="consumer_stats" string="Statistics">
+                                    <field name="total_consumers" readonly="1" />
+                                    <field name="active_consumers" readonly="1" />
+                                    <field name="inactive_consumers" readonly="1" />
                                 </group>
                             </group>
                         </page>
 
-                        <!-- Approval Workflow -->
-                        <page string="Approval Workflow" name="approval">
+                        <!-- Topic Configuration -->
+                        <page string="Topic Configuration" name="topic_config">
                             <group>
-                                <!-- Approval Consumer -->
-                                <group name="approval_consumer" string="Approval Consumer">
-                                    <field name="approval_consumer_active"
-                                        widget="boolean_toggle" />
-                                    <field name="approval_topic" readonly="1" />
-                                    <field name="approval_last_run" readonly="1" />
-                                    <div class="mt8">
-                                        <button name="action_start_approval_consumer"
-                                            type="object"
-                                            string="Start" class="btn-success btn-sm"
-                                            invisible="approval_consumer_active" />
-                                        <button name="action_stop_approval_consumer"
-                                            type="object"
-                                            string="Stop" class="btn-warning btn-sm"
-                                            invisible="not approval_consumer_active" />
-                                    </div>
+                                <group name="topic_settings" string="Topic Settings">
+                                    <field name="topic_name"
+                                        help="VNField universal topic name" />
+                                    <button name="action_apply_topic_config" type="object"
+                                        string="Apply Topic Config" class="btn-primary btn-sm"
+                                        help="Apply topic configuration to system parameters" />
                                 </group>
 
-                                <!-- Approval Step Consumer -->
-                                <group name="approval_step_consumer"
-                                    string="Approval Step Consumer">
-                                    <field name="approval_step_consumer_active"
-                                        widget="boolean_toggle" />
-                                    <field name="approval_step_topic" readonly="1" />
-                                    <field name="approval_step_last_run" readonly="1" />
-                                    <div class="mt8">
-                                        <button name="action_start_approval_step_consumer"
-                                            type="object"
-                                            string="Start" class="btn-success btn-sm"
-                                            invisible="approval_step_consumer_active" />
-                                        <button name="action_stop_approval_step_consumer"
-                                            type="object"
-                                            string="Stop" class="btn-warning btn-sm"
-                                            invisible="not approval_step_consumer_active" />
-                                    </div>
-                                </group>
-
-                                <!-- Approver Consumer -->
-                                <group name="approver_consumer" string="Approver Consumer">
-                                    <field name="approver_consumer_active"
-                                        widget="boolean_toggle" />
-                                    <field name="approver_topic" readonly="1" />
-                                    <field name="approver_last_run" readonly="1" />
-                                    <div class="mt8">
-                                        <button name="action_start_approver_consumer"
-                                            type="object"
-                                            string="Start" class="btn-success btn-sm"
-                                            invisible="approver_consumer_active" />
-                                        <button name="action_stop_approver_consumer"
-                                            type="object"
-                                            string="Stop" class="btn-warning btn-sm"
-                                            invisible="not approver_consumer_active" />
-                                    </div>
+                                <group name="kafka_settings" string="Kafka Settings">
+                                    <field name="kafka_enabled" readonly="1" widget="boolean_toggle" />
+                                    <field name="bootstrap_servers" readonly="1" />
+                                    <field name="default_group_id" readonly="1" />
                                 </group>
                             </group>
                         </page>
 
-                        <!-- Organization Management -->
-                        <page string="Organization" name="organization">
+                        <!-- Consumer Configuration -->
+                        <page string="Consumer Configuration" name="consumer_config">
                             <group>
-                                <!-- Team Consumer -->
-                                <group name="team_consumer" string="Team Consumer">
-                                    <field name="team_consumer_active" widget="boolean_toggle" />
-                                    <field name="team_topic" readonly="1" />
-                                    <field name="team_last_run" readonly="1" />
-                                    <div class="mt8">
-                                        <button name="action_start_team_consumer" type="object"
-                                            string="Start" class="btn-success btn-sm"
-                                            invisible="team_consumer_active" />
-                                        <button name="action_stop_team_consumer" type="object"
-                                            string="Stop" class="btn-warning btn-sm"
-                                            invisible="not team_consumer_active" />
-                                    </div>
+                                <group name="cron_config" string="Cron Configuration">
+                                    <field name="interval_number" />
+                                    <field name="interval_type" />
+                                    <field name="priority" />
+                                    <field name="numbercall" />
                                 </group>
 
-                                <!-- User Consumer -->
-                                <group name="user_consumer" string="User Consumer">
-                                    <field name="user_consumer_active" widget="boolean_toggle" />
-                                    <field name="user_topic" readonly="1" />
-                                    <field name="user_last_run" readonly="1" />
-                                    <div class="mt8">
-                                        <button name="action_start_user_consumer" type="object"
-                                            string="Start" class="btn-success btn-sm"
-                                            invisible="user_consumer_active" />
-                                        <button name="action_stop_user_consumer" type="object"
-                                            string="Stop" class="btn-warning btn-sm"
-                                            invisible="not user_consumer_active" />
-                                    </div>
-                                </group>
-
-                                <!-- Contractor Consumer -->
-                                <group name="contractor_consumer" string="Contractor Consumer">
-                                    <field name="contractor_consumer_active"
-                                        widget="boolean_toggle" />
-                                    <field name="contractor_topic" readonly="1" />
-                                    <field name="contractor_last_run" readonly="1" />
-                                    <div class="mt8">
-                                        <button name="action_start_contractor_consumer"
-                                            type="object"
-                                            string="Start" class="btn-success btn-sm"
-                                            invisible="contractor_consumer_active" />
-                                        <button name="action_stop_contractor_consumer"
-                                            type="object"
-                                            string="Stop" class="btn-warning btn-sm"
-                                            invisible="not contractor_consumer_active" />
-                                    </div>
+                                <group name="consumer_code" string="Consumer Code">
+                                    <field name="code" widget="text" />
                                 </group>
                             </group>
-                        </page>
 
-                        <!-- Configuration and Logs -->
-                        <page string="Configuration" name="configuration">
-                            <!-- 🔧 Cron Configuration Section -->
-                            <group name="cron_config" string="🔧 Cron Job Configuration"
-                            >
-                                <div class="alert alert-info" role="alert">
-                                    <strong>ℹ️ Info:</strong> These settings control how often Kafka
-                                    consumers run. Changes apply when you start or restart
-                                    consumers. </div>
-
-                                <!-- Global Defaults -->
-                                <group name="global_defaults" string="🌍 Global Defaults">
-                                    <field name="default_interval_number" />
-                                    <field name="default_interval_type" />
-                                    <field name="default_priority" />
-                                    <field name="default_numbercall" />
-                                    <field name="default_code" widget="ace"
-                                        options="{'mode': 'python'}" />
-                                </group>
-
-                                <!-- Project Consumer Config -->
-                                <group name="project_config" string="🏗️ Project Consumer">
-                                    <field name="project_interval_number" />
-                                    <field name="project_interval_type" />
-                                    <field name="project_priority" />
-                                    <field name="project_numbercall" />
-                                    <field name="project_code" widget="ace"
-                                        options="{'mode': 'python'}" />
-                                </group>
-
-                                <!-- Task Consumer Config -->
-                                <group name="task_config" string="📋 Task Consumer">
-                                    <field name="task_interval_number" />
-                                    <field name="task_interval_type" />
-                                    <field name="task_priority" />
-                                    <field name="task_numbercall" />
-                                    <field name="task_code" widget="ace"
-                                        options="{'mode': 'python'}" />
-                                </group>
-
-                                <!-- Approval Consumer Config -->
-                                <group name="approval_config" string="✅ Approval Consumer">
-                                    <field name="approval_interval_number" />
-                                    <field name="approval_interval_type" />
-                                    <field name="approval_priority" />
-                                    <field name="approval_numbercall" />
-                                    <field name="approval_code" widget="ace"
-                                        options="{'mode': 'python'}" />
-                                </group>
-
-                                <!-- Approver Consumer Config -->
-                                <group name="approver_config" string="👤 Approver Consumer">
-                                    <field name="approver_interval_number" />
-                                    <field name="approver_interval_type" />
-                                    <field name="approver_priority" />
-                                    <field name="approver_numbercall" />
-                                    <field name="approver_code" widget="ace"
-                                        options="{'mode': 'python'}" />
-                                </group>
-
-                                <!-- Team Consumer Config -->
-                                <group name="team_config" string="👥 Team Consumer">
-                                    <field name="team_interval_number" />
-                                    <field name="team_interval_type" />
-                                    <field name="team_priority" />
-                                    <field name="team_numbercall" />
-                                    <field name="team_code" widget="ace"
-                                        options="{'mode': 'python'}" />
-                                </group>
-
-                                <!-- User Consumer Config -->
-                                <group name="user_config" string="👤 User Consumer">
-                                    <field name="user_interval_number" />
-                                    <field name="user_interval_type" />
-                                    <field name="user_priority" />
-                                    <field name="user_numbercall" />
-                                    <field name="user_code" widget="ace"
-                                        options="{'mode': 'python'}" />
-                                </group>
-
-                                <!-- Contractor Consumer Config -->
-                                <group name="contractor_config" string="🏢 Contractor Consumer">
-                                    <field name="contractor_interval_number" />
-                                    <field name="contractor_interval_type" />
-                                    <field name="contractor_priority" />
-                                    <field name="contractor_numbercall" />
-                                    <field name="contractor_code" widget="ace"
-                                        options="{'mode': 'python'}" />
-                                </group>
-
-                                <!-- Apply Configuration Button -->
-                                <div class="d-flex flex-row gap-3 mt-2">
+                            <group>
+                                <div class="mt16">
                                     <button name="action_apply_global_config" type="object"
-                                        string="🔄 Apply Configuration to Active Consumers"
-                                        class="btn-primary"
-                                        help="Apply these settings to all currently active consumers" />
-
+                                        string="Apply Configuration" class="btn-primary"
+                                        help="Apply configuration to consumer cron job" />
                                     <button name="action_load_current_config" type="object"
-                                        string="📥 Load Current Configuration"
-                                        class="btn-secondary"
-                                        help="Load configuration from currently active consumers" />
+                                        string="Load Current Config" class="btn-secondary"
+                                        help="Load configuration from active consumer" />
                                 </div>
                             </group>
-
-                            <!-- Configuration removed for non-admins (REMOVED - Use ACL instead) -->
-                            <!-- 💡 NOTE(assistant): Đã bỏ view-only configuration section -->
-
-                            <!-- Topic Configuration (editable, saved to ir.config_parameter) -->
-                            <group name="topic_mapping" string="📡 Topic Configuration">
-                                <field name="project_topic" />
-                                <field name="task_topic" />
-                                <field name="approval_topic" />
-                                <field name="approval_step_topic" />
-                                <field name="approver_topic" />
-                                <field name="team_topic" />
-                                <field name="user_topic" />
-                                <field name="contractor_topic" />
-                            </group>
-
-                            <div class="d-flex flex-row gap-3 mt-2">
-                                <button name="action_apply_topic_config" type="object"
-                                    string="🔄 Apply Topic Configuration"
-                                    class="btn-warning"
-                                    help="Apply topic changes to ir.config_parameter" />
-                                <button name="action_view_cron_jobs" type="object"
-                                    string="View All Cron Jobs"
-                                    class="btn btn-info" />
-                                <button name="action_refresh_status" type="object"
-                                    string="Refresh Status"
-                                    class="btn btn-secondary" />
-                            </div>
                         </page>
                     </notebook>
                 </sheet>
@@ -337,18 +108,26 @@
         </field>
     </record>
 
-    <!-- Action Window Definition -->
+    <!-- Action Window -->
     <record id="action_kafka_cron_manager" model="ir.actions.act_window">
-        <field name="name">Kafka Consumer Management</field>
+        <field name="name">Kafka Universal Consumer Manager</field>
         <field name="res_model">vnfield.kafka.cron.manager</field>
         <field name="view_mode">form</field>
-        <field name="target">new</field> <!-- Hiển thị dưới dạng popup wizard -->
+        <field name="target">new</field>
         <field name="context">{}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                ⚙️ Kafka Universal Consumer Management
+            </p>
+            <p> Quản lý universal consumer cho tất cả VNField Kafka messages.<br /> - Start/Stop
+                universal consumer<br /> - Cấu hình topic và cron parameters<br /> - Monitor
+                consumer status </p>
+        </field>
     </record>
 
     <!-- Menu Item -->
     <menuitem id="menu_kafka_cron_manager"
-        name="Kafka Consumers"
+        name="Kafka Consumer Manager"
         parent="vnfield_setting_config_menu"
         action="action_kafka_cron_manager"
         sequence="30" />

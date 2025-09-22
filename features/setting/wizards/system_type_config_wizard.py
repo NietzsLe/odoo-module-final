@@ -52,6 +52,12 @@ class SystemTypeConfigWizard(models.TransientModel):
     ], string='System Type', required=True, default='integration',
        help='Loại hệ thống: Integration (trung tâm) hoặc Contractor (nhà thầu)')
     
+    system_name = fields.Char(
+        string='System Name',
+        required=True,
+        help='Tên định danh của hệ thống này (ví dụ: VNField Central, Contractor ABC, etc.)'
+    )
+    
     # ==========================================
     # 🔗 INTEGRATION SYSTEM CONNECTION
     # ==========================================
@@ -106,6 +112,7 @@ class SystemTypeConfigWizard(models.TransientModel):
         
         param_mappings = {
             'system_type': 'vnfield.system_type',
+            'system_name': 'vnfield.system_name',
             'integration_server_url': 'vnfield.integration_server_url',
         }
         
@@ -133,6 +140,7 @@ class SystemTypeConfigWizard(models.TransientModel):
             # 📝 Save system type configuration
             param_mappings = {
                 'vnfield.system_type': self.system_type,
+                'vnfield.system_name': self.system_name or '',
                 'vnfield.integration_server_url': self.integration_server_url or '',
             }
             
@@ -175,6 +183,7 @@ Symbol Dependencies Analysis:
 
 📦 SYSTEM PARAMETER MAPPINGS:
 - system_type → vnfield.system_type
+- system_name → vnfield.system_name
 - integration_server_url → vnfield.integration_server_url
 
 🎯 BUSINESS LOGIC RELATIONSHIPS:

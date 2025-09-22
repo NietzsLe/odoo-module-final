@@ -8,3 +8,4 @@
 from . import kafka_config_wizard
 from . import system_type_config_wizard
 from . import kafka_cron_manager_wizard
+from . import contractor_representative_wizard

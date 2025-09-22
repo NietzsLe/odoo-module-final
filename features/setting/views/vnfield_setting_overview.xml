@@ -28,6 +28,9 @@
                         <button type="action"
                             name="vnfield.action_system_type_config_wizard"
                             string="System Type Configuration" class="btn btn-info" />
+                        <button type="action"
+                            name="vnfield.action_contractor_representative_wizard"
+                            string="Contractor Representative" class="btn btn-success" />
                     </div>
                 </sheet>
             </form>

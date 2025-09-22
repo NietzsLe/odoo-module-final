@@ -38,10 +38,10 @@ class MarketCapacityProfile(models.Model):
     )
     
     state = fields.Selection([
-        ('draft', 'Nháp'),
-        ('active', 'Hoạt động'),
-        ('inactive', 'Tạm dừng')
-    ], string='Trạng thái', default='draft', tracking=True)
+        ('waiting_match', 'Waiting Match'),
+        ('matched', 'Matched'),
+        ('inactive', 'Inactive')
+    ], string='Trạng thái', default='waiting_match', tracking=True)
     
     # ═══════════════════════════════════════════
     # ▶ CAPACITY DETAILS
@@ -56,14 +56,6 @@ class MarketCapacityProfile(models.Model):
         ('testing', 'Thí nghiệm'),
         ('other', 'Khác')
     ], string='Lĩnh vực chuyên môn', required=True)
-    
-    skill_ids = fields.Many2many(
-        'vnfield.skill',
-        'capacity_skill_rel',
-        'capacity_id',
-        'skill_id',
-        string='Kỹ năng chuyên môn'
-    )
     
     experience_years = fields.Integer(
         string='Kinh nghiệm (năm)',
@@ -152,7 +144,7 @@ class MarketCapacityProfile(models.Model):
     )
     
     # ═══════════════════════════════════════════
-    # ▶ MATCHING & BIDDING
+    # ▶ MATCHING
     # ═══════════════════════════════════════════
     
     requirement_ids = fields.Many2many(
@@ -164,18 +156,6 @@ class MarketCapacityProfile(models.Model):
         help='Các yêu cầu mà hồ sơ này phù hợp'
     )
     
-    received_invitation_ids = fields.One2many(
-        'vnfield.market.bid.invitation',
-        'capacity_profile_id',
-        string='Lời mời đã nhận'
-    )
-    
-    submitted_bid_ids = fields.One2many(
-        'vnfield.market.bid',
-        'capacity_profile_id',
-        string='Hồ sơ dự thầu đã gửi'
-    )
-    
     # ═══════════════════════════════════════════
     # ▶ COMPUTED FIELDS
     # ═══════════════════════════════════════════
@@ -185,16 +165,6 @@ class MarketCapacityProfile(models.Model):
         compute='_compute_match_count'
     )
     
-    invitation_count = fields.Integer(
-        string='Lời mời nhận được',
-        compute='_compute_invitation_count'
-    )
-    
-    bid_count = fields.Integer(
-        string='Hồ sơ đã gửi',
-        compute='_compute_bid_count'
-    )
-    
     # ═══════════════════════════════════════════
     # ▶ COMPUTE METHODS
     # ═══════════════════════════════════════════
@@ -202,14 +172,6 @@ class MarketCapacityProfile(models.Model):
     def _compute_match_count(self):
         for record in self:
             record.match_count = len(record.requirement_ids)
-    
-    def _compute_invitation_count(self):
-        for record in self:
-            record.invitation_count = len(record.received_invitation_ids)
-    
-    def _compute_bid_count(self):
-        for record in self:
-            record.bid_count = len(record.submitted_bid_ids)
     
     # ═══════════════════════════════════════════
     # ▶ HELPER METHODS
@@ -238,7 +200,7 @@ class MarketCapacityProfile(models.Model):
     
     def action_activate(self):
         """Kích hoạt hồ sơ năng lực"""
-        self.state = 'active'
+        self.state = 'waiting_match'
         self.action_find_matches()
     
     def action_find_matches(self):
@@ -247,14 +209,10 @@ class MarketCapacityProfile(models.Model):
         
         # Tìm requirement phù hợp dựa trên các tiêu chí
         domain = [
-            ('state', 'in', ['published', 'matching']),
+            ('state', 'in', ['waiting_match', 'matched']),
             ('work_category', '=', self.work_category),
             ('contractor_id', '!=', self.contractor_id.id)  # Không match với chính mình
         ]
-        
-        # Lọc theo kỹ năng
-        if self.skill_ids:
-            domain.append(('skill_requirements', 'in', self.skill_ids.ids))
         
         # Lọc theo kinh nghiệm
         if self.experience_years:
@@ -277,6 +235,110 @@ class MarketCapacityProfile(models.Model):
                 'type': 'success',
             }
         }
+
+    def _auto_match_requirement(self):
+        """🎯 Tự động matching với requirement khi tạo mới capacity profile"""
+        self.ensure_one()
+        
+        # Tìm requirement đang chờ match và phù hợp
+        domain = [
+            ('state', '=', 'waiting_match'),
+            ('work_category', '=', self.work_category),
+            ('contractor_id', '!=', self.contractor_id.id)  # Không match với chính mình
+        ]
+        
+        # Lọc theo kinh nghiệm nếu có
+        if self.experience_years:
+            domain.append(('required_experience_years', '<=', self.experience_years))
+        
+        # Tìm requirement được tạo sớm nhất
+        requirement = self.env['vnfield.market.requirement'].search(domain, order='create_date asc', limit=1)
+        
+        if requirement:
+            # Thực hiện matching
+            self.requirement_ids = [(6, 0, [requirement.id])]
+            requirement.capacity_profile_ids = [(6, 0, [self.id])]
+            
+            # Cập nhật trạng thái
+            self.state = 'matched'
+            requirement.state = 'matched'
+            
+            # Gửi pubsub messages
+            self._send_match_messages(requirement)
+            
+            return requirement
+        
+        return False
+
+    def _send_match_messages(self, requirement):
+        """📨 Gửi pubsub messages khi có matching"""
+        try:
+            config_param = self.env['ir.config_parameter'].sudo()
+            topic = config_param.get_param('vnfield.kafka.topic', 'vnfield')
+            
+            # Message cho capacity profile owner
+            capacity_message = {
+                'destination': self.contractor_id.name,  # Tên contractor sở hữu capacity profile
+                'action': 'match_capacity_profile',
+                'vals': {
+                    'requirement_id': requirement.id,
+                    'capacity_profile_id': self.id,
+                    'task_id': requirement.task_id if requirement.task_id else None,  # Task ID từ requirement
+                    'requirement_contractor_id': requirement.contractor_id.id,  # ID contractor sở hữu requirement
+                    'capacity_contractor_id': self.contractor_id.id,  # ID contractor sở hữu capacity profile
+                    'requirement_contractor_name': requirement.contractor_id.name,  # Tên contractor sở hữu requirement
+                    'capacity_contractor_name': self.contractor_id.name,  # Tên contractor sở hữu capacity profile
+                    'requirement_title': requirement.title,  # Title của requirement
+                    'capacity_profile_title': self.title,  # Title của capacity profile
+                },
+                'extra': {
+                    'timestamp': fields.Datetime.now().replace(tzinfo=None).replace(microsecond=0).isoformat() + '+07:00',
+                    'priority': 'high'
+                }
+            }
+            
+            # Message cho requirement owner
+            requirement_message = {
+                'destination': requirement.contractor_id.name,  # Tên contractor sở hữu requirement
+                'action': 'match_requirement',
+                'vals': {
+                    'requirement_id': requirement.id,
+                    'capacity_profile_id': self.id,
+                    'task_id': requirement.task_id if requirement.task_id else None,  # Task ID từ requirement
+                    'requirement_contractor_id': requirement.contractor_id.id,  # ID contractor sở hữu requirement
+                    'capacity_contractor_id': self.contractor_id.id,  # ID contractor sở hữu capacity profile
+                    'requirement_contractor_name': requirement.contractor_id.name,  # Tên contractor sở hữu requirement
+                    'capacity_contractor_name': self.contractor_id.name,  # Tên contractor sở hữu capacity profile
+                    'requirement_title': requirement.title,  # Title của requirement
+                    'capacity_profile_title': self.title,  # Title của capacity profile
+                },
+                'extra': {
+                    'timestamp': fields.Datetime.now().replace(tzinfo=None).replace(microsecond=0).isoformat() + '+07:00',
+                    'priority': 'high'
+                }
+            }
+            
+            # Gửi messages
+            pubsub_service = self.env['vnfield.pubsub.service'].create({})
+            pubsub_service.produce_message(topic, capacity_message)
+            pubsub_service.produce_message(topic, requirement_message)
+            
+        except Exception as e:
+            # Log error nhưng không fail transaction
+            import logging
+            _logger = logging.getLogger(__name__)
+            _logger.error(f"Error sending match messages: {e}")
+
+    @api.model
+    def create(self, vals):
+        """Override create để thực hiện auto matching"""
+        record = super().create(vals)
+        
+        # Thực hiện auto matching nếu state là waiting_match
+        if record.state == 'waiting_match':
+            record._auto_match_requirement()
+        
+        return record
     
     def action_view_matches(self):
         """Xem danh sách requirement phù hợp"""
@@ -286,41 +348,5 @@ class MarketCapacityProfile(models.Model):
             'res_model': 'vnfield.market.requirement',
             'view_mode': 'tree,form',
             'domain': [('id', 'in', self.requirement_ids.ids)],
-            'context': {'default_capacity_profile_id': self.id}
-        }
-    
-    def action_submit_bid(self):
-        """Mở wizard để gửi hồ sơ dự thầu"""
-        return {
-            'name': _('Gửi hồ sơ dự thầu'),
-            'type': 'ir.actions.act_window',
-            'res_model': 'vnfield.market.bid.wizard',
-            'view_mode': 'form',
-            'target': 'new',
-            'context': {
-                'default_capacity_profile_id': self.id,
-                'default_requirement_ids': self.requirement_ids.ids
-            }
-        }
-
-    def action_view_invitations(self):
-        """Xem danh sách lời mời đã nhận"""
-        return {
-            'name': _('Lời mời đã nhận'),
-            'type': 'ir.actions.act_window',
-            'res_model': 'vnfield.market.bid.invitation',
-            'view_mode': 'tree,form',
-            'domain': [('capacity_profile_id', '=', self.id)],
-            'context': {'default_capacity_profile_id': self.id}
-        }
-    
-    def action_view_bids(self):
-        """Xem danh sách hồ sơ dự thầu đã gửi"""
-        return {
-            'name': _('Hồ sơ dự thầu đã gửi'),
-            'type': 'ir.actions.act_window',
-            'res_model': 'vnfield.market.bid',
-            'view_mode': 'tree,form',
-            'domain': [('capacity_profile_id', '=', self.id)],
             'context': {'default_capacity_profile_id': self.id}
         }
