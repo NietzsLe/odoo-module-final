@@ -206,8 +206,16 @@ class SyncRequest(models.Model):
     
     def action_archive(self):
         """Lưu trữ yêu cầu đồng bộ"""
-        self.ensure_one()
-        self.active = False
+        # Handle both single and multiple records properly
+        for record in self:
+            record.active = False
+        return True
+    
+    def toggle_active(self):
+        """Toggle trạng thái active/inactive của yêu cầu đồng bộ"""
+        # Handle both single and multiple records properly
+        for record in self:
+            record.active = not record.active
         return True
     
     # ==========================================

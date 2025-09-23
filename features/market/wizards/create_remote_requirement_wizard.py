@@ -461,7 +461,7 @@ class CreateRemoteRequirementWizard(models.TransientModel):
                 if record.budget_min > record.budget_max:
                     raise ValidationError(_('Budget minimum cannot be greater than budget maximum.'))
     
-    @api.constrains('remote_contractor_id', 'contractor_id')
+    @api.constrains('remote_contractor_id')
     def _check_contractor_required(self):
         """Validate contractor is selected"""
         for record in self:
